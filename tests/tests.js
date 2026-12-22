@@ -1,0 +1,93 @@
+// Aufruf: siehe README. Läuft mit jsc (macOS) oder Node.
+const R = Rechner, H = R.H, m75 = { kg: 75, sex: 'm' }, w60 = { kg: 60, sex: 'w' };
+let gut = 0, schlecht = 0;
+const aus = typeof print === 'function' ? print : console.log;
+function pruefe(name, ok, info = '') { ok ? gut++ : schlecht++; aus(`${ok ? 'OK    ' : 'FEHLER'} ${name}${info ? '  →  ' + info : ''}`); }
+const nah = (a, b, e = 0.005) => Math.abs(a - b) <= e;
+const T0 = new Date(2027, 0, 15, 20, 0).getTime();
+const viele = (n, ml, vol, t = T0) => Array.from({ length: n }, (_, i) => ({ id: i + 1, art: 'eigenes', ml, vol, t }));
+const plan = (training, ziel = 'normal') => ({ schlaf: T0 + 3 * H, training, ziel });
+
+aus('--- Vorgegebene Rechenfälle');
+for (const [n, d, p, g, gkg, pm] of [
+  ['Mann 75 kg, 2 × 500 ml 5 %', viele(2, 500, 5), m75, 40, 0.53, 0.78],
+  ['Frau 60 kg, 1 × 200 ml 12 %', viele(1, 200, 12), w60, 19.2, 0.32, 0.58],
+  ['Mann 75 kg, 6 × 500 ml 5 %', viele(6, 500, 5), m75, 120, 1.6, 2.35]]) {
+  const l = R.lage(d, p, plan(T0 + 20 * H));
+  pruefe(n, nah(l.g, g) && nah(l.gkg, gkg) && nah(l.vorAbbau, pm), `${l.g.toFixed(1)} g, ${l.gkg.toFixed(2)} g/kg, ${l.vorAbbau.toFixed(2)} ‰`);
+}
+pruefe('6 Bier lösen die 2-‰-Warnung aus, 2 Bier nicht', R.promille(120, m75) >= 2 && R.promille(40, m75) < 2);
+
+aus('--- Abbau über die Zeit');
+const zwei = viele(2, 500, 5);
+pruefe('Nach 3 h: 0,18 bis 0,48 ‰', nah(R.wert(zwei, T0 + 3 * H, .2, m75), .184) && nah(R.wert(zwei, T0 + 3 * H, .1, m75), .484));
+pruefe('Nie unter 0', R.wert(zwei, T0 + 99 * H, .1, m75) === 0);
+const luecke = [{ ml: 40, vol: 40, t: T0 }, { ml: 500, vol: 5, t: T0 + 10 * H }];
+pruefe('Pause mit 0 ‰ schafft kein Guthaben', nah(R.wert(luecke, T0 + 10 * H, .1, m75), 20 / 51, 1e-9));
+pruefe('Reihenfolge der Einträge ist egal', R.wert([...luecke].reverse(), T0 + 11 * H, .1, m75) === R.wert(luecke, T0 + 11 * H, .1, m75));
+pruefe('Kurve trifft Einzelwerte und endet am Training', (() => { const k = R.kurve(luecke, T0, T0 + 12 * H, .1, m75), e = k[k.length - 1]; return e[0] === T0 + 12 * H && nah(e[1], R.wert(luecke, T0 + 12 * H, .1, m75), 1e-9) && k.every(x => x[1] >= 0); })());
+
+aus('--- Ampel');
+for (const [g, r, z, soll] of [[0, 0, 'normal', 'gruen'], [.249, 0, 'best', 'gruen'], [.25, 0, 'best', 'gelb'], [.25, 0, 'normal', 'gruen'], [.499, 0, 'hin', 'gruen'], [.5, 0, 'normal', 'gelb'], [.849, 0, 'normal', 'gelb'], [.85, 0, 'normal', 'rot'], [.1, .001, 'normal', 'rot']])
+  pruefe(`${g} g/kg, Rest ${r} ‰, Ziel ${z}`, R.ampel(g, r, z) === soll, R.ampel(g, r, z));
+
+aus('--- Eingaben');
+for (const [t, soll] of [['', NaN], ['  ', NaN], ['-5', NaN], ['abc', NaN], ['1e3', NaN], ['1.234,5', NaN], ['4,9', 4.9], ['4.9', 4.9], [' 75 ', 75], ['99999999', NaN], [null, NaN]])
+  pruefe(`Zahl ${JSON.stringify(t)}`, Object.is(R.zahl(t), soll), String(R.zahl(t)));
+const roh = { alter: '25', kg: '72,5', sex: 'm', ziel: 'normal', schlaf: '2027-01-15T23:30', training: '2027-01-16T17:00', limit: '40' };
+const f = (x, max = null) => R.pruefePlan({ ...roh, ...x }, T0, max).fehler;
+pruefe('Gültiger Plan', R.pruefePlan(roh, T0).ok && R.pruefePlan(roh, T0).werte.kg === 72.5);
+pruefe('Alles leer meldet jedes Feld', Object.keys(R.pruefePlan({}, T0).fehler).sort().join() === 'alter,kg,limit,schlaf,sex,training');
+for (const [n, x, k] of [['17 Jahre', { alter: '17' }, 'alter'], ['18,5 Jahre', { alter: '18,5' }, 'alter'], ['200 Jahre', { alter: '200' }, 'alter'], ['Gewicht -70', { kg: '-70' }, 'kg'], ['Gewicht 700', { kg: '700' }, 'kg'], ['Training vor Schlafen', { training: '2027-01-15T22:00' }, 'training'], ['Training in Vergangenheit', { training: '2027-01-14T10:00' }, 'training'], ['Limit -10', { limit: '-10' }, 'limit'], ['Limit 500 g', { limit: '500' }, 'limit']])
+  pruefe(`Abgelehnt: ${n}`, !!f(x)[k], f(x)[k]);
+pruefe('Limit später erhöhen geht nicht, senken geht', !!f({ limit: '50' }, 40).limit && !f({ limit: '30' }, 40).limit && !f({ limit: '40' }, 40).limit);
+for (const [ml, vol, ok] of [['330', '4,9', true], ['330', '4.9', true], ['', '5', false], ['-500', '5', false], ['0,5', '5', false], ['500', '0', false], ['500', '120', false], ['99999', '5', false], ['2000', '96', false]])
+  pruefe(`Getränk ${ml || 'leer'} ml, ${vol} %`, R.pruefeGetraenk({ ml, vol }).ok === ok, ok ? 'angenommen' : 'abgelehnt');
+pruefe('Limitstufen', ['ok', 'nah', 'erreicht', 'ueber'].every((s, i) => R.limitStatus([20, 30, 40, 41][i], 40) === s) && R.limitStatus(1, 0) === 'ueber' && R.limitStatus(0, 0) === 'ok');
+
+aus('--- Mitternacht und Zeitumstellung (Europe/Berlin)');
+pruefe('Zeitzone der Testumgebung', new Date(2027, 0, 1).getTimezoneOffset() === -60 && new Date(2027, 6, 1).getTimezoneOffset() === -120);
+const mn = [{ ml: 500, vol: 5, t: new Date(2027, 0, 15, 23, 50).getTime() }];
+pruefe('23:50 bis 00:50 ist 1 h Abbau', nah(R.wert(mn, new Date(2027, 0, 16, 0, 50).getTime(), .1, m75), 20 / 51 - .1, 1e-9));
+const fr = [{ ml: 500, vol: 5, t: new Date(2027, 2, 28, 1, 30).getTime() }], he = [{ ml: 500, vol: 5, t: new Date(2027, 9, 31, 1, 30).getTime() }];
+pruefe('Sommerzeit: 1:30 bis 3:30 ist nur 1 h', nah(R.wert(fr, new Date(2027, 2, 28, 3, 30).getTime(), .1, m75), 20 / 51 - .1, 1e-9));
+pruefe('Winterzeit: 1:30 bis 3:30 sind 3 h', nah(R.wert(he, new Date(2027, 9, 31, 3, 30).getTime(), .1, m75), 20 / 51 - .3, 1e-9));
+pruefe('2:30 am Umstellungstag gibt es nicht', !!R.vonLokal('2027-03-28T02:30').fehler, R.vonLokal('2027-03-28T02:30').fehler);
+pruefe('Trinkzeit in der Zukunft abgelehnt', !!R.pruefeTrinkzeit('2027-01-15T21:00', T0, T0).fehler && !R.pruefeTrinkzeit('2027-01-15T19:00', T0, T0).fehler);
+
+aus('--- Einträge und Speicher');
+const stand = () => ({ v: 1, laeuft: true, profil: { alter: 25, kg: 75, sex: 'm' }, plan: plan(T0 + 21 * H), limit: 40, beginn: T0, drinks: [], verlauf: [] });
+let s = stand();
+for (let i = 0; i < 50; i++) R.eintragen(s, { art: 'bier', ml: 500, vol: 5, t: T0 });
+pruefe('50 Einträge zur selben Millisekunde', s.drinks.length === 50 && new Set(s.drinks.map(d => d.id)).size === 50 && nah(R.summe(s.drinks), 1000, 1e-6));
+let neu = R.lesen(JSON.stringify(s));
+pruefe('Speichern und Laden ist verlustfrei', JSON.stringify(neu.stand) === JSON.stringify(s) && !neu.meldung);
+s = neu.stand;
+R.entfernen(s, 7); R.zeitAendern(s, 8, T0 - H);
+R.zurueck(s); pruefe('Rückgängig: Uhrzeit', s.drinks.find(d => d.id === 8).t === T0);
+R.zurueck(s); pruefe('Rückgängig: Entfernen', s.drinks.length === 50);
+for (let i = 0; i < 50; i++) R.zurueck(s);
+pruefe('Rückgängig bis leer, danach folgenlos', s.drinks.length === 0 && R.zurueck(s) === false);
+for (const t of ['{kaputt', 'null', '[]', '{"v":1}', JSON.stringify({ ...stand(), profil: { alter: 12, kg: 75, sex: 'm' } }), JSON.stringify({ ...stand(), limit: null })])
+  pruefe(`Kaputter Speicher: ${t.slice(0, 24)}`, R.lesen(t).stand === null && !!R.lesen(t).meldung);
+const halb = R.lesen(JSON.stringify({ ...stand(), drinks: [{ id: 1, art: 'bier', ml: 500, vol: 5, t: T0 }, { id: 2, ml: 'x' }, null] }));
+pruefe('Teilweise kaputt: gute Einträge bleiben, mit Hinweis', halb.stand.drinks.length === 1 && !!halb.meldung);
+pruefe('Leerer Speicher ist kein Fehler', R.lesen(null).stand === null && !R.lesen(null).meldung);
+
+aus('--- Stresstest');
+const pl = plan(T0 + 9 * H), sz = o => R.szenario(zwei, m75, pl, o, T0);
+pruefe('Ausgangslage 2 Bier, Training nach 9 h: Gelb', sz({}).ampel === 'gelb');
+pruefe('Training 2 h früher: Restalkohol, Rot', sz({ frueher: 2 }).oben > 0 && sz({ frueher: 2 }).ampel === 'rot');
+pruefe('2 h später: Restalkohol, Rot', sz({ spaeter: 2 }).ampel === 'rot' && nah(sz({ spaeter: 2 }).oben, sz({ frueher: 2 }).oben, 1e-9));
+pruefe('4 Bier mehr: 120 g', nah(sz({ mehr: 4 }).g, 120));
+pruefe('Langsamer Abbau: Spanne fällt zusammen', sz({ langsam: true, frueher: 4 }).unten === sz({ langsam: true, frueher: 4 }).oben);
+pruefe('Kombination ist nie besser als ihre Teile', sz({ mehr: 1, spaeter: 1, frueher: 2 }).oben > Math.max(sz({ mehr: 1 }).oben, sz({ spaeter: 1 }).oben, sz({ frueher: 2 }).oben));
+pruefe('Training vor dem Trinkende zählt alles voll', nah(R.szenario(zwei, m75, pl, { spaeter: 3, frueher: 4 }, T0).oben, R.wert(zwei, T0 + 2 * H, .1, m75), 1e-9) && nah(R.szenario(zwei, m75, plan(T0 + 4 * H), { spaeter: 3, frueher: 4 }, T0).oben, 40 / 51, 1e-9));
+const kp = R.kipppunkte(zwei, m75, pl, 'bier', T0);
+pruefe('Kipppunkte: +1 Bier, 1,25 h', kp.mehr[0].ab === 1 && kp.spaeter[0].ab === 1.25 && kp.frueher[0].ab === 1.25, `später ab ${kp.spaeter[0].ab} h, früher ab ${kp.frueher[0].ab} h`);
+const ei = R.einfluss(zwei, m75, pl, { sorte: 'bier', mehr: 1, spaeter: 3, frueher: 2 }, T0);
+pruefe('Größter Einfluss: 1 Bier (3,9 h) vor 3 h später', ei.liste[0].faktor === 'mehr' && nah(ei.liste[0].h, 3.92) && nah(ei.liste[1].h, 3), ei.liste.map(x => `${x.faktor} ${x.h.toFixed(1)} h`).join(', '));
+pruefe('Ohne Alkohol kein Einfluss durch Zeit', R.einfluss([], m75, pl, { spaeter: 2, frueher: 2 }, T0).liste.every(x => x.h === 0));
+
+aus(`\n${gut} bestanden, ${schlecht} fehlgeschlagen`);
+if (schlecht) throw new Error('Tests fehlgeschlagen');
