@@ -5,98 +5,113 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#13151b">
+<meta name="author" content="Samuel Rodrigues">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1a17" media="(prefers-color-scheme: dark)">
 <title>Trinken und Training – grobe Schätzung</title>
 <meta name="description" content="Schätzt grob, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2313151b'/%3E%3Cpath d='M5 8v15h22C15 23 13 8 5 8z' fill='%238eacff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
-<p class="dauerhinweis">Nur eine grobe Schätzung, keine medizinische Beratung und kein Test der Fahrtüchtigkeit.</p>
-
 <noscript>
-  <div class="karte">
+  <div class="ohne-js">
     <h2>JavaScript ist ausgeschaltet</h2>
     <p>Die Schätzung braucht JavaScript. Im Notfall gilt immer: Bei Bewusstlosigkeit, wenn jemand nicht weckbar ist oder langsam oder unregelmäßig atmet, sofort <a href="tel:112">112</a> anrufen, stabile Seitenlage, nicht allein lassen.</p>
   </div>
 </noscript>
 
-<main>
-  <div id="meldungen" role="status"></div>
-
-  <!-- ===== Heute ===== -->
-  <section id="ansicht-heute" class="ansicht" hidden>
-    <h1 class="nur-vorlesen">Heute Abend</h1>
-    <div id="warnungen" role="alert"></div>
-
-    <div id="ampelkarte" class="karte ampelkarte">
-      <div class="lampen" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div>
-        <p class="klein" id="ampel-wann"></p>
-        <h2 id="ampel-titel"></h2>
-        <p id="ampel-grund"></p>
-      </div>
-      <p class="klein ampel-fuss">Die Ampel ist eine Faustregel. Grün heißt nicht unbedenklich.</p>
+<main id="buehne">
+  <header class="kopf">
+    <div>
+      <h1>Trinken und Training</h1>
+      <p>Nur eine grobe Schätzung, keine medizinische Beratung und kein Test der Fahrtüchtigkeit.</p>
     </div>
+    <nav class="leiste" aria-label="Bereiche">
+      <button type="button" data-ansicht="heute">Heute</button>
+      <button type="button" data-ansicht="stress">Stresstest</button>
+      <button type="button" data-ansicht="plan">Plan</button>
+      <button type="button" class="notfallknopf" data-notfall>Notfall</button>
+    </nav>
+  </header>
 
-    <div class="karte">
-      <div class="limitzeile"><h2>Dein Limit</h2><p id="limit-text"></p></div>
-      <div class="balken" aria-hidden="true"><div id="limit-balken"></div></div>
-      <p id="limit-hinweis"></p>
+  <div id="meldungen" class="hinweise" role="status"></div>
+  <div id="warnungen" class="hinweise" role="alert"></div>
+
+  <div id="verlauf" class="verlauf">
+    <div id="kurve"></div>
+    <div id="pillen"></div>
+    <p id="verlauf-leer" class="verlauf-leer" hidden></p>
+    <div id="ablesen" class="ablesen" hidden></div>
+  </div>
+
+  <div class="legende">
+    <span class="legende-titel" id="legende-titel">Promille</span>
+    <span><svg width="30" height="8" aria-hidden="true"><line class="l-oben" x1="2" y1="4" x2="28" y2="4"/></svg>obere Schätzung</span>
+    <span><svg width="30" height="8" aria-hidden="true"><line class="l-unten" x1="2" y1="4" x2="28" y2="4"/></svg>untere</span>
+    <span id="legende-echt" hidden><svg width="30" height="8" aria-hidden="true"><line class="l-echt" x1="2" y1="4" x2="28" y2="4"/></svg>ohne Szenario</span>
+  </div>
+
+  <section id="eintragen" class="eintragen" aria-labelledby="t-eintragen" hidden>
+    <div class="eintragen-kopf">
+      <h2 id="t-eintragen">Getränk eintragen</h2>
+      <button type="button" class="knopf leise" id="rueckgaengig">Rückgängig</button>
     </div>
-
-    <h2 class="abschnitt">Getränk eintragen</h2>
     <div class="getraenke">
-      <button type="button" data-art="bier"><b>Bier</b><span>0,5 l 5 %</span></button>
-      <button type="button" data-art="wein"><b>Wein</b><span>0,2 l 12 %</span></button>
-      <button type="button" data-art="shot"><b>Shot</b><span>4 cl 40 %</span></button>
-      <button type="button" id="eigenes"><b>Eigenes</b><span>ml und % wählen</span></button>
-    </div>
-    <button type="button" class="zweit breit" id="rueckgaengig">Rückgängig</button>
-
-    <div class="karte" id="vorschaukarte">
-      <h2>Mit noch einem Getränk sieht dein Training so aus</h2>
-      <ul id="vorschau" class="vorschau"></ul>
-    </div>
-
-    <div class="karte">
-      <h2>Stand jetzt</h2>
-      <dl id="werte" class="werte"></dl>
-      <p class="klein">Jedes Getränk zählt ab seiner Uhrzeit voll. In Wirklichkeit geht Alkohol erst nach und nach ins Blut: Der echte Wert kann noch steigen, auch wenn du nichts mehr trinkst.</p>
-    </div>
-
-    <div class="karte">
-      <h2>Promilleverlauf bis zum Training</h2>
-      <div id="diagramm"></div>
-      <p id="diagramm-ablesen" class="klein ablesen"></p>
-      <details><summary>Werte als Tabelle</summary><div id="diagramm-tabelle"></div></details>
-    </div>
-
-    <div class="karte" id="schlafkarte">
-      <h2>Schlaf</h2>
-      <p id="schlaf-text"></p>
-      <div id="muskel-text"></div>
-    </div>
-
-    <div class="karte">
-      <h2>Wasser und Essen</h2>
-      <p>Trink zwischendurch Wasser und iss etwas. Beides tut dir gut, baut Alkohol aber nicht schneller ab. Das kann nur die Zeit.</p>
-    </div>
-
-    <div class="karte">
-      <h2>Eingetragen</h2>
-      <ul id="liste" class="liste"></ul>
-      <p class="klein">Schon vorher etwas getrunken? Trag es ein und ändere danach die Uhrzeit.</p>
+      <button type="button" class="pille" data-art="bier"><b>Bier</b><span>0,5 l 5 %</span><em></em></button>
+      <button type="button" class="pille" data-art="wein"><b>Wein</b><span>0,2 l 12 %</span><em></em></button>
+      <button type="button" class="pille" data-art="shot"><b>Shot</b><span>4 cl 40 %</span><em></em></button>
+      <button type="button" class="pille" id="eigenes"><b>Eigenes</b><span>ml und %</span><em class="ohne">wählen</em></button>
     </div>
   </section>
+</main>
 
-  <!-- ===== Stresstest ===== -->
-  <section id="ansicht-stress" class="ansicht" hidden>
-    <h1>Stresstest</h1>
-    <p>Nur eine Simulation: Was passiert mit dem Training, wenn der Abend anders läuft als geplant? Die Szenarien sind Warnungen, keine Ziele. Eingetragen wird hier nichts.</p>
+<aside class="infotafel" aria-label="Infotafel">
+  <div class="tafel-inhalt" id="tafel">
 
-    <div class="karte">
+    <!-- ===== Heute ===== -->
+    <section id="ansicht-heute" hidden>
+      <div id="ampelkarte" class="urteil">
+        <p class="rubrik" id="ampel-wann"></p>
+        <h2 class="wort" id="ampel-titel"></h2>
+        <p class="erklaerung" id="ampel-grund"></p>
+        <p class="klein">Die Ampel ist eine Faustregel. Grün heißt nicht unbedenklich.</p>
+      </div>
+
+      <h3 class="abschnitt">Dein Limit</h3>
+      <div class="zeile"><span id="limit-hinweis"></span><b id="limit-text"></b></div>
+      <div class="balken" aria-hidden="true"><div id="limit-balken"></div></div>
+
+      <h3 class="abschnitt">Stand jetzt</h3>
+      <dl id="werte" class="werte"></dl>
+      <p class="klein">Jedes Getränk zählt ab seiner Uhrzeit voll. Der echte Wert kann noch steigen, auch wenn du nichts mehr trinkst.</p>
+
+      <div id="vorschaukarte">
+        <h3 class="abschnitt">Mit noch einem Getränk sieht dein Training so aus</h3>
+        <ul id="vorschau" class="reihen"></ul>
+      </div>
+
+      <h3 class="abschnitt schlaf">Schlaf</h3>
+      <p id="schlaf-text"></p>
+      <div id="muskel-text"></div>
+
+      <h3 class="abschnitt" id="t-liste">Eingetragen</h3>
+      <ul id="liste" class="chips"></ul>
+      <p class="klein" id="liste-hilfe"></p>
+
+      <h3 class="abschnitt">Wasser und Essen</h3>
+      <p>Trink zwischendurch Wasser und iss etwas. Beides tut dir gut, baut Alkohol aber nicht schneller ab. Das kann nur die Zeit.</p>
+
+      <details><summary>Promillewerte als Tabelle</summary><div id="diagramm-tabelle"></div></details>
+    </section>
+
+    <!-- ===== Stresstest ===== -->
+    <section id="ansicht-stress" hidden>
+      <div id="stress-kombi" aria-live="polite"></div>
+      <p class="klein">Nur eine Simulation, eingetragen wird nichts. Die Szenarien sind Warnungen, keine Ziele.</p>
+      <h3 class="abschnitt">Was wäre, wenn</h3>
+      <div class="felder">
       <fieldset><legend>Ausgangslage</legend><div class="wahl" data-wahl="basis">
         <label><input type="radio" name="basis" value="ist"><span>Bisher eingetragen</span></label>
         <label><input type="radio" name="basis" value="limit"><span>Limit wird erreicht</span></label>
@@ -126,30 +141,25 @@
       </div></fieldset>
       <label class="haken"><input type="checkbox" name="langsam"><span>Abbau nur 0,1 ‰ pro Stunde</span></label>
       <label class="haken"><input type="checkbox" name="kurz"><span>Unter 6 h Schlaf</span></label>
-    </div>
+      </div>
 
-    <div id="stress-kombi" aria-live="polite"></div>
-
-    <div class="karte">
-      <h2>Kipppunkte</h2>
+      <h3 class="abschnitt">Kipppunkte</h3>
       <ul id="kipppunkte" class="punkte"></ul>
-    </div>
-    <div class="karte">
-      <h2>Größter Einflussfaktor</h2>
+
+      <h3 class="abschnitt">Größter Einflussfaktor</h3>
       <div id="einfluss"></div>
-    </div>
 
-    <h2 class="abschnitt">Alle Szenarien</h2>
-    <div id="stress-tabelle"></div>
-    <p class="klein">„Später“ verschiebt alle Getränke und das Schlafen gemeinsam nach hinten, das ist die vorsichtige Annahme. Zusätzliche Getränke zählen ab jetzt.</p>
-  </section>
+      <h3 class="abschnitt">Alle Szenarien im Vergleich</h3>
+      <div id="stress-tabelle"></div>
+      <p class="klein">„Später“ verschiebt alle Getränke und das Schlafen gemeinsam nach hinten, das ist die vorsichtige Annahme. Zusätzliche Getränke zählen ab jetzt.</p>
+    </section>
 
-  <!-- ===== Plan ===== -->
-  <section id="ansicht-plan" class="ansicht" hidden>
-    <h1 id="plan-titel">Dein Abend</h1>
-    <p id="plan-einleitung"></p>
-    <form id="planform" novalidate autocomplete="off">
-      <div class="karte">
+    <!-- ===== Plan ===== -->
+    <section id="ansicht-plan" hidden>
+      <h2 class="wort" id="plan-titel"></h2>
+      <p id="plan-einleitung"></p>
+      <form id="planform" class="felder" novalidate autocomplete="off">
+        <h3 class="abschnitt">Über dich</h3>
         <div class="feldpaar">
           <div class="feld"><label for="f-alter">Alter</label><input id="f-alter" name="alter" inputmode="numeric" aria-describedby="e-alter"><p class="fehler" id="e-alter"></p></div>
           <div class="feld"><label for="f-kg">Gewicht in kg</label><input id="f-kg" name="kg" inputmode="decimal" aria-describedby="e-kg"><p class="fehler" id="e-kg"></p></div>
@@ -158,9 +168,8 @@
           <label><input type="radio" name="sex" value="w"><span>Frau</span></label>
           <label><input type="radio" name="sex" value="m"><span>Mann</span></label>
         </div><p class="klein">Im Zweifel „Frau“ wählen, das rechnet vorsichtiger.</p><p class="fehler" id="e-sex"></p></fieldset>
-      </div>
 
-      <div class="karte">
+        <h3 class="abschnitt">Schlaf und Training</h3>
         <div class="feld"><label for="f-schlaf">Geplante Schlafenszeit</label><input id="f-schlaf" name="schlaf" type="datetime-local" aria-describedby="e-schlaf"><p class="fehler" id="e-schlaf"></p></div>
         <div class="feld"><label for="f-training">Geplantes Training</label><input id="f-training" name="training" type="datetime-local" aria-describedby="e-training"><p class="fehler" id="e-training"></p></div>
         <fieldset><legend>Trainingsziel</legend><div class="wahl stapel">
@@ -168,61 +177,56 @@
           <label><input type="radio" name="ziel" value="normal" checked><span>Normal trainieren</span></label>
           <label><input type="radio" name="ziel" value="best"><span>Bestleistung oder Muskelaufbau</span></label>
         </div></fieldset>
-      </div>
 
-      <div class="karte">
-        <div class="feld"><label for="f-limit">Dein Limit für den Abend in Gramm Alkohol</label>
+        <h3 class="abschnitt">Dein Limit für den Abend</h3>
+        <div class="feld"><label for="f-limit">Höchstens so viel Gramm Alkohol</label>
           <div class="stufen">
-            <button type="button" class="zweit" id="limit-minus" aria-label="10 Gramm weniger">−10</button>
+            <button type="button" class="knopf" id="limit-minus" aria-label="10 Gramm weniger">−10</button>
             <input id="f-limit" name="limit" inputmode="decimal" aria-describedby="limit-info e-limit">
-            <button type="button" class="zweit" id="limit-plus" aria-label="10 Gramm mehr">+10</button>
+            <button type="button" class="knopf" id="limit-plus" aria-label="10 Gramm mehr">+10</button>
           </div>
           <p class="fehler" id="e-limit"></p>
         </div>
-        <p id="limit-info"></p>
+        <p id="limit-info" class="erklaerung" hidden></p>
         <p class="klein">Bier 0,5 l hat 20 g, Wein 0,2 l 19,2 g, Shot 4 cl 12,8 g. Dein Limit ist deine Entscheidung, keine sichere Menge. Nach dem Start kannst du es nur noch senken.</p>
+        <button type="submit" class="knopf haupt" id="plan-senden">Abend starten</button>
+      </form>
+
+      <div id="neuer-abend-karte" hidden>
+        <h3 class="abschnitt">Neuer Abend</h3>
+        <p id="neuer-abend-text"></p>
+        <button type="button" class="knopf breit" id="neuer-abend">Neuen Abend planen</button>
       </div>
-      <button type="submit" class="haupt breit" id="plan-senden">Abend starten</button>
-    </form>
 
-    <div class="karte" id="neuer-abend-karte" hidden>
-      <h2>Neuer Abend</h2>
-      <p id="neuer-abend-text"></p>
-      <button type="button" class="zweit breit" id="neuer-abend">Neuen Abend planen</button>
-    </div>
-
-    <div class="karte">
-      <h2>So wird gerechnet</h2>
-      <p>Alkohol in Gramm = ml × Vol.-% ÷ 100 × 0,8. Promille nach Widmark = Gramm ÷ (Gewicht × r), mit r = 0,68 für Männer und 0,55 für Frauen. Abgebaut werden 0,1 bis 0,2 ‰ pro Stunde. Daraus entsteht die Spanne. g/kg meint immer die Gesamtmenge des Abends.</p>
-      <p>Die Ampel ist eine Faustregel für diese Seite, keine medizinische Grenze:</p>
-      <ul class="punkte">
-        <li><b>Grün, normal:</b> unter 0,5 g/kg und kein Restalkohol beim Training</li>
-        <li><b>Gelb, Intensität reduzieren:</b> 0,5 bis unter 0,85 g/kg und kein Restalkohol. Beim Ziel „Bestleistung oder Muskelaufbau“ schon ab 0,25 g/kg</li>
-        <li><b>Rot, pausieren:</b> ab 0,85 g/kg oder Restalkohol in der oberen Schätzung</li>
-      </ul>
-      <p>Der Körper hält sich nicht genau an Formeln. Bei Schwangerschaft, Medikamenten oder Erkrankungen passt diese Schätzung nicht.</p>
-      <p class="klein">Quellen: Schlaf: <a href="https://doi.org/10.1016/j.smrv.2024.102030" rel="noopener noreferrer" target="_blank">Gardiner et al., Sleep Medicine Reviews</a>. Muskelaufbau: <a href="https://doi.org/10.1371/journal.pone.0088384" rel="noopener noreferrer" target="_blank">Parr et al. 2014, PLoS ONE</a>.</p>
-    </div>
-
-    <div class="karte">
-      <h2>Deine Daten</h2>
-      <p>Alles, was du eingibst, bleibt in diesem Browser. Kein Konto, kein Tracking. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
-      <button type="button" class="gefahr breit" id="alles-loeschen">Alles löschen</button>
-    </div>
-  </section>
-</main>
+      <h3 class="abschnitt">Gut zu wissen</h3>
+      <details><summary>So wird gerechnet</summary>
+        <p>Alkohol in Gramm = ml × Vol.-% ÷ 100 × 0,8. Promille nach Widmark = Gramm ÷ (Gewicht × r), mit r = 0,68 für Männer und 0,55 für Frauen. Abgebaut werden 0,1 bis 0,2 ‰ pro Stunde. Daraus entsteht die Spanne. g/kg meint immer die Gesamtmenge des Abends.</p>
+        <p>Der Körper hält sich nicht genau an Formeln. Bei Schwangerschaft, Medikamenten oder Erkrankungen passt diese Schätzung nicht.</p>
+      </details>
+      <details><summary>So funktioniert die Ampel</summary>
+        <p>Eine Faustregel für diese Seite, keine medizinische Grenze:</p>
+        <ul class="punkte">
+          <li><b>Grün, normal:</b> unter 0,5 g/kg und kein Restalkohol beim Training</li>
+          <li><b>Gelb, Intensität reduzieren:</b> 0,5 bis unter 0,85 g/kg und kein Restalkohol. Beim Ziel „Bestleistung oder Muskelaufbau“ schon ab 0,25 g/kg</li>
+          <li><b>Rot, pausieren:</b> ab 0,85 g/kg oder Restalkohol in der oberen Schätzung</li>
+        </ul>
+      </details>
+      <details><summary>Quellen</summary>
+        <p>Schlaf: <a href="https://doi.org/10.1016/j.smrv.2024.102030" rel="noopener noreferrer" target="_blank">Gardiner et al., Sleep Medicine Reviews</a>. Muskelaufbau: <a href="https://doi.org/10.1371/journal.pone.0088384" rel="noopener noreferrer" target="_blank">Parr et al. 2014, PLoS ONE</a>.</p>
+      </details>
+      <details><summary>Deine Daten</summary>
+        <p>Alles, was du eingibst, bleibt in diesem Browser. Kein Konto, kein Tracking. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
+      </details>
+      <button type="button" class="knopf gefahr breit" id="alles-loeschen">Alles löschen</button>
+    </section>
+  </div>
+  <footer class="fusszeile">© 2026 Samuel Rodrigues</footer>
+</aside>
 
 <div id="kurzinfo" class="kurzinfo" role="status" hidden><span></span><button type="button">Rückgängig</button></div>
 
-<nav class="leiste" aria-label="Bereiche">
-  <button type="button" data-ansicht="heute">Heute</button>
-  <button type="button" data-ansicht="stress">Stresstest</button>
-  <button type="button" data-ansicht="plan">Plan</button>
-  <button type="button" class="notfallknopf" data-notfall>Notfall</button>
-</nav>
-
 <dialog id="d-notfall" aria-labelledby="t-notfall">
-  <h2 id="t-notfall">Notfall</h2>
+  <h2 id="t-notfall" class="wort">Notfall</h2>
   <p><b>Sofort 112 anrufen, wenn jemand</b></p>
   <ul class="punkte">
     <li>bewusstlos ist,</li>
@@ -236,44 +240,44 @@
     <li>Keine normale Atmung? Sag das am Telefon und folge den Anweisungen zur Wiederbelebung.</li>
   </ul>
   <p>Eine Alkoholvergiftung ist auch unter 2 ‰ möglich. Im Zweifel anrufen. „Ausschlafen lassen“ kann lebensgefährlich sein.</p>
-  <button type="button" class="zweit breit" data-zu>Schließen</button>
+  <button type="button" class="knopf breit" data-zu>Schließen</button>
 </dialog>
 
 <dialog id="d-eigenes" aria-labelledby="t-eigenes">
-  <form id="eigenesform" novalidate autocomplete="off">
-    <h2 id="t-eigenes">Eigenes Getränk</h2>
+  <form id="eigenesform" class="felder" novalidate autocomplete="off">
+    <h2 id="t-eigenes" class="wort">Eigenes Getränk</h2>
     <div class="feldpaar">
       <div class="feld"><label for="g-ml">Menge in ml</label><input id="g-ml" inputmode="decimal" aria-describedby="e-ml"><p class="fehler" id="e-ml"></p></div>
       <div class="feld"><label for="g-vol">Alkohol in Vol.-%</label><input id="g-vol" inputmode="decimal" aria-describedby="e-vol"><p class="fehler" id="e-vol"></p></div>
     </div>
     <div class="feld"><label for="g-zeit">Uhrzeit</label><input id="g-zeit" type="datetime-local" aria-describedby="e-gzeit"><p class="fehler" id="e-gzeit"></p></div>
-    <button type="submit" class="haupt breit">Eintragen</button>
-    <div class="zwei"><button type="button" class="zweit" data-zu>Abbrechen</button><button type="button" class="notfallklein" data-notfall>Notfall</button></div>
+    <button type="submit" class="knopf haupt">Eintragen</button>
+    <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
   </form>
 </dialog>
 
 <dialog id="d-zeit" aria-labelledby="t-zeit">
-  <form id="zeitform" novalidate>
-    <h2 id="t-zeit">Uhrzeit ändern</h2>
-    <p id="zeit-getraenk"></p>
+  <form id="zeitform" class="felder" novalidate>
+    <div><p class="rubrik alkohol" id="zeit-menge"></p><h2 class="wort" id="t-zeit"></h2></div>
     <div class="feld"><label for="z-zeit">Getrunken um</label><input id="z-zeit" type="datetime-local" aria-describedby="e-zeit"><p class="fehler" id="e-zeit"></p></div>
     <div class="drei">
-      <button type="button" class="zweit" data-minus="15">−15 min</button>
-      <button type="button" class="zweit" data-minus="30">−30 min</button>
-      <button type="button" class="zweit" data-minus="60">−1 h</button>
+      <button type="button" class="knopf" data-minus="15">−15 min</button>
+      <button type="button" class="knopf" data-minus="30">−30 min</button>
+      <button type="button" class="knopf" data-minus="60">−1 h</button>
     </div>
-    <button type="submit" class="haupt breit">Uhrzeit speichern</button>
-    <div class="zwei"><button type="button" class="zweit" data-zu>Abbrechen</button><button type="button" class="notfallklein" data-notfall>Notfall</button></div>
+    <button type="submit" class="knopf haupt">Uhrzeit speichern</button>
+    <button type="button" class="knopf gefahr" id="zeit-entfernen">Getränk entfernen</button>
+    <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
   </form>
 </dialog>
 
 <dialog id="d-loeschen" aria-labelledby="t-loeschen">
-  <h2 id="t-loeschen">Alles löschen?</h2>
+  <h2 id="t-loeschen" class="wort">Alles löschen?</h2>
   <p>Angaben, Limit und alle eingetragenen Getränke werden aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen. Getrunkener Alkohol zählt danach nicht mehr in der Schätzung mit.</p>
-  <button type="button" class="gefahr breit" id="loeschen-ja">Alles löschen</button>
-  <div class="zwei"><button type="button" class="zweit" data-zu>Abbrechen</button><button type="button" class="notfallklein" data-notfall>Notfall</button></div>
+  <button type="button" class="knopf gefahr breit" id="loeschen-ja">Alles löschen</button>
+  <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js"></script>
+<script src="script.js?v=2"></script>
 </body>
 </html>
