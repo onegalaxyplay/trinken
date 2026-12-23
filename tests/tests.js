@@ -63,13 +63,13 @@ pruefe('2:30 am Umstellungstag gibt es nicht', !!R.vonLokal('2027-03-28T02:30').
 pruefe('Trinkzeit in der Zukunft abgelehnt', !!R.pruefeTrinkzeit('2027-01-15T21:00', T0, T0).fehler && !R.pruefeTrinkzeit('2027-01-15T19:00', T0, T0).fehler);
 
 aus('--- Einträge und Speicher');
-const stand = () => ({ v: 1, laeuft: true, profil: { alter: 25, kg: 75, sex: 'm' }, plan: plan(T0 + 21 * H), limit: 40, limitText: '2 × Bier', vorhaben: [{ art: 'bier', ml: 500, vol: 5 }, { art: 'bier', ml: 500, vol: 5 }], beginn: T0, drinks: [], verlauf: [] });
+const stand = () => ({ v: 1, laeuft: true, profil: { alter: 25, kg: 75, sex: 'm' }, plan: plan(T0 + 21 * H), limit: 40, limitText: '2 × Bier', vorhaben: [{ art: 'bier', ml: 500, vol: 5 }, { art: 'bier', ml: 500, vol: 5 }], beginn: T0, drinks: [], verlauf: [], morgen: null });
 let s = stand();
 for (let i = 0; i < 50; i++) R.eintragen(s, { art: 'bier', ml: 500, vol: 5, t: T0 });
 pruefe('50 Einträge zur selben Millisekunde', s.drinks.length === 50 && new Set(s.drinks.map(d => d.id)).size === 50 && nah(R.summe(s.drinks), 1000, 1e-6));
 let neu = R.lesen(JSON.stringify(s));
 pruefe('Abend ohne Profil wird verlustfrei übernommen', neu.alles.personen.length === 1 && JSON.stringify(neu.alles.personen[0].stand) === JSON.stringify(s) && !neu.meldung);
-const { limitText: _l, vorhaben: _v, ...frueher } = s, ausAlt = R.lesen(JSON.stringify(frueher)).alles.personen[0].stand;
+const { limitText: _l, vorhaben: _v, morgen: _m, ...frueher } = s, ausAlt = R.lesen(JSON.stringify(frueher)).alles.personen[0].stand;
 pruefe('Format der veröffentlichten Fassung (ohne Vorhaben) bleibt lesbar', ausAlt.limit === 40 && ausAlt.drinks.length === 50 && ausAlt.vorhaben.length === 0 && ausAlt.limitText === '');
 s = neu.alles.personen[0].stand;
 R.entfernen(s, 7); R.zeitAendern(s, 8, T0 - H);
@@ -113,7 +113,6 @@ const spaetS = lok(2027, 0, 16, 9, 0), ms1 = R.mitSchlaf(T0, { ...na.plan, train
 pruefe('Schläft man nach dem Training, rückt das Training nach', R.alsLokal(ms1.training) === '2027-01-16T12:00', R.alsLokal(ms1.training));
 pruefe('Auch ohne passende Zeit bleibt das Training danach', (p => p.training > p.schlaf)(R.mitSchlaf(T0, na.plan, lok(2027, 0, 16, 20, 0), false)));
 pruefe('Nie gestarteter Abend bekommt am nächsten Tag neue Zeiten', (n => n.plan.schlaf > T0 + 24 * H && n.profil.kg === 75)(R.aktuell(na, T0 + 24 * H)) && R.aktuell(na, T0) === na && R.aktuell(null, T0) === null);
-pruefe('Laufender Abend wird dabei nie verworfen', (l => R.aktuell(l, T0 + 99 * H) === l)({ ...na, laeuft: true }));
 
 aus('--- Planen in Getränken');
 const B = { art: 'bier', ml: 500, vol: 5 }, W = { art: 'wein', ml: 200, vol: 12 }, ps = { schlaf: T0 + 3.5 * H, training: T0 + 21 * H, ziel: 'normal' };
@@ -127,6 +126,53 @@ pruefe('Leeres Vorhaben', zeiten(0).length === 0 && R.beschreibe([]) === '');
 pruefe('Gramm bleiben genau gleich', nah(R.summe(R.planGetraenke([B, W, B], ps, T0)), 59.2, 1e-9));
 pruefe('Beschreibung fasst zusammen', R.beschreibe([B, W, B, { art: 'eigenes', name: 'Radler', ml: 500, vol: 2.5 }, { art: 'eigenes', ml: 330, vol: 4.9 }]) === '2 × Bier, 1 × Wein, 1 × Radler, 1 × 330 ml mit 4,9 %', R.beschreibe([B, W, B]));
 pruefe('Kaputtes Vorhaben schadet nicht', (x => x.vorhaben.length === 1 && x.limit === 40)(R.lesen(JSON.stringify({ ...stand(), vorhaben: [B, null, { ml: 'x' }] })).alles.personen[0].stand));
+
+aus('--- Vorher, Abend, Morgen danach');
+const D = (tag, h, min = 0) => lok(2027, 0, tag, h, min);
+const abend = (x = {}) => ({ ...na, plan: { schlaf: D(15, 23, 30), training: D(16, 17), ziel: 'normal' }, ...x });
+const trinkt = (...t) => t.map((t, i) => ({ id: i + 1, ...B, t }));
+for (const [n, s, t, soll] of [
+  ['Ohne Profil', null, D(15, 20), 'vorher'], ['Ohne Plan am Nachmittag', abend(), D(15, 15), 'vorher'], ['Ohne Plan am Morgen: nachfragen', abend({ plan: { ...na.plan, schlaf: D(16, 23, 30) } }), D(16, 9), 'morgen'],
+  ['Geplant, mittags', abend({ limit: 40 }), D(15, 13), 'vorher'], ['Geplant, abends', abend({ limit: 40 }), D(15, 19), 'abend'], ['Geplant, nie eingetragen, morgens', abend({ limit: 40 }), D(16, 8), 'morgen'],
+  ['Läuft, 1 h nach Schlafenszeit', abend({ laeuft: true, drinks: trinkt(D(15, 21)) }), D(16, 0, 30), 'abend'], ['Läuft, 3:30 nach Getränk um 2:00', abend({ laeuft: true, drinks: trinkt(D(16, 2)) }), D(16, 3, 30), 'abend'],
+  ['Morgens um 7', abend({ laeuft: true, drinks: trinkt(D(16, 2)) }), D(16, 7), 'morgen'], ['Training um 4:30', abend({ laeuft: true, drinks: trinkt(D(16, 1)), plan: { schlaf: D(15, 23), training: D(16, 4, 30), ziel: 'normal' } }), D(16, 3, 45), 'morgen']])
+  pruefe(`Ansicht: ${n}`, R.phase(s, t) === soll, R.phase(s, t));
+const lauf = abend({ laeuft: true, limit: 40, drinks: trinkt(D(15, 21)) });
+pruefe('Abend bleibt bis 2 h nach dem Training, dann Platz für den nächsten', R.aktuell(lauf, D(16, 18)) === lauf && (n => !n.laeuft && !n.drinks.length && n.limit === null && n.plan.schlaf === D(16, 23, 30))(R.aktuell(lauf, D(16, 19, 30))));
+const vielS = abend({ laeuft: true, drinks: trinkt(...Array(9).fill(D(16, 3))) });
+pruefe('Mit Restalkohol wird ein Abend nie verworfen', R.wert(vielS.drinks, D(17, 12), .1, m75) > 0 && R.aktuell(vielS, D(17, 12)) === vielS);
+const versch = abend({ laeuft: true, drinks: trinkt(D(15, 21)), plan: { schlaf: D(15, 23, 30), training: D(17, 10), ziel: 'normal' } });
+pruefe('Verschobenes Training blockiert den nächsten Abend nicht und bleibt erhalten', R.aktuell(versch, D(16, 12)) === versch && R.aktuell(versch, D(16, 18)).plan.training === D(17, 10));
+const nacht = R.alsNacht(abend({ limit: 40, plan: { schlaf: D(16, 23, 30), training: D(17, 17), ziel: 'best' } }), D(16, 9));
+pruefe('Morgens zählt die letzte Nacht, nicht der Plan für heute Abend', nacht.plan.schlaf === D(15, 23, 30) && nacht.plan.training === D(16, 17) && nacht.limit === null && nacht.plan.ziel === 'best' && nacht.laeuft);
+pruefe('Schlafen um 0:45 gehört auch zur letzten Nacht', R.alsNacht(abend({ plan: { schlaf: D(17, 0, 45), training: D(17, 17), ziel: 'normal' } }), D(16, 9)).plan.schlaf === D(16, 0, 45));
+
+const nt = (anzahl, von, bis, j = D(16, 9)) => R.pruefeNachtrag({ anzahl, von, bis }, D(15, 23, 30), j);
+pruefe('Nachtragen: 4 Getränke von 21:00 bis 00:00, gleichmäßig', nt('4', '21:00', '00:00').zeiten.map(z => R.alsLokal(z).slice(8)).join() === '15T21:00,15T22:00,15T23:00,16T00:00', nt('4', '21:00', '00:00').zeiten.map(z => R.alsLokal(z).slice(11)).join(', '));
+pruefe('Nachtragen: ein Getränk zählt am Ende', nt('1', '20:00', '23:00').zeiten.join() === String(D(15, 23)));
+for (const [n, a, v, b, k] of [['0 Stück', '0', '20:00', '23:00', 'anzahl'], ['1,5 Stück', '1,5', '20:00', '23:00', 'anzahl'], ['99 Stück', '99', '20:00', '23:00', 'anzahl'], ['Ende vor Anfang', '2', '23:00', '20:00', 'bis'], ['ohne Uhrzeit', '2', '', '23:00', 'von'], ['in der Zukunft', '2', '20:00', '10:00', 'bis']])
+  pruefe(`Nachtragen abgelehnt: ${n}`, Object.keys(nt(a, v, b).fehler).join() === k, nt(a, v, b).fehler[k]);
+const sl = (ein, auf, j = D(16, 12)) => R.pruefeSchlaf({ ein, auf }, D(15, 23, 30), j);
+pruefe('Schlaf über Mitternacht: 7,5 h', (sl('23:45', '07:15').auf - sl('23:45', '07:15').schlaf) / H === 7.5 && (sl('02:00', '07:00').auf - sl('02:00', '07:00').schlaf) / H === 5);
+pruefe('Schlaf in der Nacht der Zeitumstellung: 23:00 bis 7:00 sind 7 h', (r => (r.auf - r.schlaf) / H === 7)(R.pruefeSchlaf({ ein: '23:00', auf: '07:00' }, lok(2027, 2, 27, 23), lok(2027, 2, 28, 12))));
+pruefe('Schlaf abgelehnt: aufgewacht in der Zukunft, leer', !!sl('23:00', '13:00').fehler.auf && !!sl('', '').fehler.ein && !!sl('', '').fehler.auf);
+
+const mo = (befinden, drinks = [], x = {}, plan = {}) => { const s = abend({ laeuft: true, drinks }); return R.empfehlung({ ...s, plan: { ...s.plan, ...plan }, morgen: { nichts: !drinks.length, schlaf: D(15, 23, 30), auf: D(16, 7, 30), befinden, ...x } }, D(16, 9)); };
+pruefe('Ohne Einträge nie automatisch Grün, sondern Nachfrage', mo('gut', [], { nichts: false }).offen === 'getraenke' && R.empfehlung(abend({ laeuft: true }), D(16, 9)).offen === 'getraenke');
+pruefe('Fehlende Schlafzeit oder Befinden wird erfragt', mo('gut', [], { schlaf: null }).offen === 'schlaf' && mo(null).offen === 'befinden');
+const zwei2 = trinkt(D(15, 21), D(15, 22)), fuenf = trinkt(...Array(5).fill(D(15, 22)));
+for (const [n, e, soll] of [['nichts, gut', mo('gut'), 0], ['nichts, matt', mo('matt'), 1], ['nichts, übel', mo('uebel'), 2], ['nichts, gut, 5 h Schlaf', mo('gut', [], { auf: D(16, 4, 30) }), 1], ['2 Bier, gut', mo('gut', zwei2), 1], ['5 Bier, gut', mo('gut', fuenf), 2], ['1 Bier, Training 0:30 mit Restalkohol', mo('gut', trinkt(D(16, 8)), {}, { training: D(16, 10) }), 2]])
+  pruefe(`Empfehlung: ${n}`, e.stufe === soll, ['wie geplant', 'leichter', 'verschieben'][e.stufe]);
+pruefe('Befinden macht nur vorsichtiger, nie lockerer', [[], zwei2, fuenf].every(d => mo('gut', d).stufe <= mo('matt', d).stufe && mo('matt', d).stufe <= mo('uebel', d).stufe && mo('gut', d).stufe >= R.empfehlung({ ...abend({ laeuft: true, drinks: d }), morgen: { nichts: !d.length, schlaf: 1, auf: 1 + 9 * H, befinden: 'gut' } }, D(16, 9)).stufe));
+pruefe('Training erst nach einer weiteren Nacht: keine Ampel für heute', mo('gut', fuenf, {}, { training: D(17, 10) }).stufe === null);
+const ng = abend({ laeuft: true, morgen: { nichts: true, schlaf: null, auf: null, befinden: null } });
+R.nachtragen(ng, B, nt('4', '21:00', '00:00').zeiten);
+pruefe('Nachtrag hebt „nichts getrunken“ auf und übersteht Speichern', ng.drinks.length === 4 && ng.morgen.nichts === false && JSON.stringify(R.lesen(JSON.stringify(ng)).alles.personen[0].stand) === JSON.stringify(ng));
+R.eintragen(ng, { ...B, t: D(16, 1) });
+pruefe('IDs bleiben nach Nachtrag eindeutig', new Set(ng.drinks.map(d => d.id)).size === 5);
+R.zurueck(ng); R.zurueck(ng);
+pruefe('Rückgängig nimmt den ganzen Nachtrag zurück', ng.drinks.length === 0);
+pruefe('Widerspruch im Speicher: Getränke schlagen „nichts“', R.lesen(JSON.stringify({ ...lauf, morgen: { nichts: true, befinden: 'super' } })).alles.personen[0].stand.morgen.nichts === false);
 
 aus('--- Was wäre, wenn');
 const pl = plan(T0 + 9 * H), sz = o => R.szenario(zwei, m75, pl, o, T0);
