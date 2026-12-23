@@ -11,7 +11,7 @@
 <title>Trinken und Training – grobe Schätzung</title>
 <meta name="description" content="Schätzt grob, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -42,11 +42,10 @@
   <div id="verlauf" class="verlauf">
     <div id="kurve"></div>
     <div id="pillen"></div>
-    <p id="verlauf-leer" class="verlauf-leer" hidden></p>
     <div id="ablesen" class="ablesen" hidden></div>
   </div>
 
-  <div class="legende">
+  <div class="legende" id="legende">
     <span class="legende-titel" id="legende-titel">Promille</span>
     <span><svg width="30" height="8" aria-hidden="true"><line class="l-oben" x1="2" y1="4" x2="28" y2="4"/></svg>obere Schätzung</span>
     <span><svg width="30" height="8" aria-hidden="true"><line class="l-unten" x1="2" y1="4" x2="28" y2="4"/></svg>untere</span>
@@ -158,40 +157,39 @@
     <section id="ansicht-plan" hidden>
       <h2 class="wort" id="plan-titel"></h2>
       <p id="plan-einleitung"></p>
-      <form id="planform" class="felder" novalidate autocomplete="off">
-        <h3 class="abschnitt">Über dich</h3>
-        <div class="feld"><label for="f-name">Name oder Spitzname (freiwillig)</label><input id="f-name" name="name" maxlength="20" autocapitalize="words" spellcheck="false" aria-describedby="e-name"><p class="fehler" id="e-name"></p></div>
-        <div class="feldpaar">
-          <div class="feld"><label for="f-alter">Alter</label><input id="f-alter" name="alter" inputmode="numeric" aria-describedby="e-alter"><p class="fehler" id="e-alter"></p></div>
-          <div class="feld"><label for="f-kg">Gewicht in kg</label><input id="f-kg" name="kg" inputmode="decimal" aria-describedby="e-kg"><p class="fehler" id="e-kg"></p></div>
-        </div>
-        <fieldset><legend>Geschlecht (für die Rechenformel)</legend><div class="wahl">
-          <label><input type="radio" name="sex" value="w"><span>Frau</span></label>
-          <label><input type="radio" name="sex" value="m"><span>Mann</span></label>
-        </div><p class="klein">Im Zweifel „Frau“ wählen, das rechnet vorsichtiger.</p><p class="fehler" id="e-sex"></p></fieldset>
 
-        <h3 class="abschnitt">Schlaf und Training</h3>
-        <div class="feld"><label for="f-schlaf">Geplante Schlafenszeit</label><input id="f-schlaf" name="schlaf" type="datetime-local" aria-describedby="e-schlaf"><p class="fehler" id="e-schlaf"></p></div>
-        <div class="feld"><label for="f-training">Geplantes Training</label><input id="f-training" name="training" type="datetime-local" aria-describedby="e-training"><p class="fehler" id="e-training"></p></div>
+      <div id="wann" class="felder">
+        <fieldset id="wann-schlaf"><legend>Wann gehst du schlafen?</legend><div class="zeiten" id="wahl-schlaf"></div></fieldset>
+        <fieldset id="wann-training"><legend>Wann trainierst du?</legend><div class="zeiten" id="wahl-training"></div></fieldset>
+        <p class="klein" id="wann-tag"></p>
         <fieldset><legend>Trainingsziel</legend><div class="wahl stapel">
           <label><input type="radio" name="ziel" value="hin"><span>Nur hingehen</span></label>
           <label><input type="radio" name="ziel" value="normal" checked><span>Normal trainieren</span></label>
           <label><input type="radio" name="ziel" value="best"><span>Bestleistung oder Muskelaufbau</span></label>
         </div></fieldset>
+      </div>
 
-        <h3 class="abschnitt">Dein Limit für den Abend</h3>
-        <div class="feld"><label for="f-limit">Höchstens so viel Gramm Alkohol</label>
-          <div class="stufen">
-            <button type="button" class="knopf" id="limit-minus" aria-label="10 Gramm weniger">−10</button>
-            <input id="f-limit" name="limit" inputmode="decimal" aria-describedby="limit-info e-limit">
-            <button type="button" class="knopf" id="limit-plus" aria-label="10 Gramm mehr">+10</button>
-          </div>
-          <p class="fehler" id="e-limit"></p>
-        </div>
+      <form id="limitform" class="felder" novalidate autocomplete="off">
+        <div class="feld"><label for="f-limit">Dein Limit in Gramm Alkohol</label><input id="f-limit" name="limit" inputmode="decimal" aria-describedby="limit-info e-limit"><p class="fehler" id="e-limit"></p></div>
         <p id="limit-info" class="erklaerung" hidden></p>
         <p class="klein">Bier 0,5 l hat 20 g, Wein 0,2 l 19,2 g, Shot 4 cl 12,8 g. Dein Limit ist deine Entscheidung, keine sichere Menge. Nach dem Start kannst du es nur noch senken.</p>
-        <button type="submit" class="knopf haupt" id="plan-senden">Abend starten</button>
+        <button type="submit" class="knopf haupt" id="limit-senden">Abend starten</button>
       </form>
+
+      <details id="angaben"><summary>Deine Angaben</summary>
+        <form id="profilform" class="felder" novalidate autocomplete="off">
+          <div class="feldpaar">
+            <div class="feld"><label for="f-alter">Alter</label><input id="f-alter" name="alter" inputmode="numeric" aria-describedby="e-alter"><p class="fehler" id="e-alter"></p></div>
+            <div class="feld"><label for="f-kg">Gewicht in kg</label><input id="f-kg" name="kg" inputmode="decimal" aria-describedby="e-kg"><p class="fehler" id="e-kg"></p></div>
+          </div>
+          <fieldset><legend>Geschlecht (für die Rechenformel)</legend><div class="wahl">
+            <label><input type="radio" name="sex" value="w"><span>Frau</span></label>
+            <label><input type="radio" name="sex" value="m"><span>Mann</span></label>
+          </div><p class="klein">Im Zweifel „Frau“ wählen, das rechnet vorsichtiger.</p><p class="fehler" id="e-sex"></p></fieldset>
+          <div class="feld"><label for="f-name">Name oder Spitzname (freiwillig)</label><input id="f-name" name="name" maxlength="20" autocapitalize="words" spellcheck="false" aria-describedby="e-name"><p class="fehler" id="e-name"></p></div>
+          <button type="submit" class="knopf haupt" id="profil-senden">Weiter</button>
+        </form>
+      </details>
 
       <div id="neuer-abend-karte" hidden>
         <h3 class="abschnitt">Neuer Abend</h3>
@@ -275,6 +273,15 @@
   </form>
 </dialog>
 
+<dialog id="d-wann" aria-labelledby="t-wann">
+  <form id="wannform" class="felder" novalidate>
+    <h2 class="wort" id="t-wann"></h2>
+    <div class="feld"><label for="w-zeit">Tag und Uhrzeit</label><input id="w-zeit" type="datetime-local" aria-describedby="e-wann"><p class="fehler" id="e-wann"></p></div>
+    <button type="submit" class="knopf haupt">Übernehmen</button>
+    <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+  </form>
+</dialog>
+
 <dialog id="d-profile" aria-labelledby="t-profile">
   <h2 id="t-profile" class="wort">Profile</h2>
   <p class="klein">Jedes Profil hat eigene Angaben, ein eigenes Limit und einen eigenen Abend. Gespeichert wird nur auf diesem Gerät.</p>
@@ -290,6 +297,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=3"></script>
+<script src="script.js?v=4"></script>
 </body>
 </html>

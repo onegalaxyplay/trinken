@@ -34,13 +34,20 @@ for (const [g, r, z, soll] of [[0, 0, 'normal', 'gruen'], [.249, 0, 'best', 'gru
 aus('--- Eingaben');
 for (const [t, soll] of [['', NaN], ['  ', NaN], ['-5', NaN], ['abc', NaN], ['1e3', NaN], ['1.234,5', NaN], ['4,9', 4.9], ['4.9', 4.9], [' 75 ', 75], ['99999999', NaN], [null, NaN]])
   pruefe(`Zahl ${JSON.stringify(t)}`, Object.is(R.zahl(t), soll), String(R.zahl(t)));
-const roh = { alter: '25', kg: '72,5', sex: 'm', ziel: 'normal', schlaf: '2027-01-15T23:30', training: '2027-01-16T17:00', limit: '40' };
-const f = (x, max = null) => R.pruefePlan({ ...roh, ...x }, T0, max).fehler;
-pruefe('Gültiger Plan', R.pruefePlan(roh, T0).ok && R.pruefePlan(roh, T0).werte.kg === 72.5);
-pruefe('Alles leer meldet jedes Feld', Object.keys(R.pruefePlan({}, T0).fehler).sort().join() === 'alter,kg,limit,schlaf,sex,training');
-for (const [n, x, k] of [['17 Jahre', { alter: '17' }, 'alter'], ['18,5 Jahre', { alter: '18,5' }, 'alter'], ['200 Jahre', { alter: '200' }, 'alter'], ['Gewicht -70', { kg: '-70' }, 'kg'], ['Gewicht 700', { kg: '700' }, 'kg'], ['Training vor Schlafen', { training: '2027-01-15T22:00' }, 'training'], ['Training in Vergangenheit', { training: '2027-01-14T10:00' }, 'training'], ['Limit -10', { limit: '-10' }, 'limit'], ['Limit 500 g', { limit: '500' }, 'limit']])
-  pruefe(`Abgelehnt: ${n}`, !!f(x)[k], f(x)[k]);
-pruefe('Limit später erhöhen geht nicht, senken geht', !!f({ limit: '50' }, 40).limit && !f({ limit: '30' }, 40).limit && !f({ limit: '40' }, 40).limit);
+const roh = { alter: '25', kg: '72,5', sex: 'm' };
+const fp = x => R.pruefeProfil({ ...roh, ...x }).fehler;
+pruefe('Drei Angaben reichen', R.pruefeProfil(roh).ok && R.pruefeProfil(roh).werte.kg === 72.5);
+pruefe('Alles leer meldet genau die drei Pflichtfelder', Object.keys(R.pruefeProfil({}).fehler).sort().join() === 'alter,kg,sex');
+for (const [n, x, k] of [['17 Jahre', { alter: '17' }, 'alter'], ['18,5 Jahre', { alter: '18,5' }, 'alter'], ['200 Jahre', { alter: '200' }, 'alter'], ['Gewicht -70', { kg: '-70' }, 'kg'], ['Gewicht 700', { kg: '700' }, 'kg']])
+  pruefe(`Abgelehnt: ${n}`, !!fp(x)[k], fp(x)[k]);
+const fz = (s, t, l = false) => Object.keys(R.pruefeZeiten({ schlaf: T0 + s * H, training: T0 + t * H }, T0, l)).join();
+pruefe('Gültige Zeiten', fz(3, 21) === '');
+for (const [n, s, t, k] of [['Training vor Schlafen', 3, 2, 'training'], ['Training in Vergangenheit', 3, -5, 'training'], ['Training in 5 Tagen', 3, 120, 'training'], ['Schlafen in 3 Tagen', 72, 80, 'schlaf'], ['Schlafen schon vorbei', -1, 21, 'schlaf']])
+  pruefe(`Abgelehnt: ${n}`, fz(s, t) === k);
+pruefe('Läuft der Abend, darf die Schlafenszeit vorbei sein', fz(-1, 21, true) === '');
+pruefe('Limit: ungültige Werte abgelehnt', [NaN, -10, undefined, null, Infinity].every(g => !!R.pruefeLimit(g, m75)));
+pruefe('Limit mit rechnerisch 2 ‰ abgelehnt', !!R.pruefeLimit(102, m75) && !R.pruefeLimit(101, m75));
+pruefe('Limit später erhöhen geht nicht, senken geht', !!R.pruefeLimit(50, m75, 40) && !R.pruefeLimit(30, m75, 40) && !R.pruefeLimit(40, m75, 40));
 for (const [ml, vol, ok] of [['330', '4,9', true], ['330', '4.9', true], ['', '5', false], ['-500', '5', false], ['0,5', '5', false], ['500', '0', false], ['500', '120', false], ['99999', '5', false], ['2000', '96', false]])
   pruefe(`Getränk ${ml || 'leer'} ml, ${vol} %`, R.pruefeGetraenk({ ml, vol }).ok === ok, ok ? 'angenommen' : 'abgelehnt');
 pruefe('Limitstufen', ['ok', 'nah', 'erreicht', 'ueber'].every((s, i) => R.limitStatus([20, 30, 40, 41][i], 40) === s) && R.limitStatus(1, 0) === 'ueber' && R.limitStatus(0, 0) === 'ok');
@@ -68,7 +75,7 @@ R.zurueck(s); pruefe('Rückgängig: Uhrzeit', s.drinks.find(d => d.id === 8).t =
 R.zurueck(s); pruefe('Rückgängig: Entfernen', s.drinks.length === 50);
 for (let i = 0; i < 50; i++) R.zurueck(s);
 pruefe('Rückgängig bis leer, danach folgenlos', s.drinks.length === 0 && R.zurueck(s) === false);
-for (const t of ['{kaputt', 'null', '[]', '{"v":1}', JSON.stringify({ ...stand(), profil: { alter: 12, kg: 75, sex: 'm' } }), JSON.stringify({ ...stand(), limit: null })])
+for (const t of ['{kaputt', 'null', '[]', '{"v":1}', JSON.stringify({ ...stand(), profil: { alter: 12, kg: 75, sex: 'm' } }), JSON.stringify({ ...stand(), limit: 'x' })])
   pruefe(`Kaputter Speicher: ${t.slice(0, 24)}`, R.lesen(t).alles.personen[0].stand === null && !!R.lesen(t).meldung);
 const halb = R.lesen(JSON.stringify({ ...stand(), drinks: [{ id: 1, art: 'bier', ml: 500, vol: 5, t: T0 }, { id: 2, ml: 'x' }, null] }));
 pruefe('Teilweise kaputt: gute Einträge bleiben, mit Hinweis', halb.alles.personen[0].stand.drinks.length === 1 && !!halb.meldung);
@@ -90,6 +97,21 @@ const vs = (j, l) => { const v = R.vorschlag(j, l); return R.alsLokal(v.schlaf) 
 pruefe('Gewohnte Zeiten werden vorgeschlagen', vs(T0, alt) === '2027-01-16T00:45 2027-01-16T10:30', vs(T0, alt));
 pruefe('Ohne Gewohnheit 23:30 und 17:00', vs(T0, null) === '2027-01-15T23:30 2027-01-16T17:00', vs(T0, null));
 pruefe('Vorschlag nach Mitternacht liegt nie in der Vergangenheit', (v => v.schlaf > lok(2027, 0, 16, 3, 0) && v.training > v.schlaf)(R.vorschlag(lok(2027, 0, 16, 3, 0), { schlaf: alt.schlaf, training: lok(2027, 0, 9, 3, 30) })));
+
+aus('--- Erster Besuch und Zeiten zum Antippen');
+const lokal = o => o.map(x => R.alsLokal(x.ms).slice(8));
+const na = R.neuerAbend({ alter: 25, ...m75 }, T0, null), zw = R.zeitwahl(T0, na.plan, false);
+pruefe('Nach drei Angaben ist alles vorausgewählt', na.plan.ziel === 'normal' && !na.laeuft && na.limit === null && zw.schlaf.some(o => o.ms === na.plan.schlaf) && zw.training.some(o => o.ms === na.plan.training));
+pruefe('Abend ohne Limit übersteht Speichern', (r => r.alles.personen[0].stand.limit === null && !r.meldung)(R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: na }] }))));
+pruefe('Schlafen: 22:30 bis 01:30 über Mitternacht', lokal(zw.schlaf).join() === '15T22:30,15T23:30,16T00:30,16T01:30', lokal(zw.schlaf).join());
+pruefe('Training: am Tag nach dem Abend', lokal(zw.training).join() === '16T08:00,16T12:00,16T17:00,16T19:00', lokal(zw.training).join());
+pruefe('Auswahl verrutscht beim Antippen nicht', zw.schlaf.every(o => lokal(R.zeitwahl(T0, { ...na.plan, schlaf: o.ms }, false).schlaf).join() === lokal(zw.schlaf).join()));
+pruefe('Vergangene Zeiten fehlen vor dem Start', lokal(R.zeitwahl(lok(2027, 0, 15, 23, 0), na.plan, false).schlaf)[0] === '15T23:30');
+const spaetS = lok(2027, 0, 16, 9, 0), ms1 = R.mitSchlaf(T0, { ...na.plan, training: lok(2027, 0, 16, 8, 0) }, spaetS, false);
+pruefe('Schläft man nach dem Training, rückt das Training nach', R.alsLokal(ms1.training) === '2027-01-16T12:00', R.alsLokal(ms1.training));
+pruefe('Auch ohne passende Zeit bleibt das Training danach', (p => p.training > p.schlaf)(R.mitSchlaf(T0, na.plan, lok(2027, 0, 16, 20, 0), false)));
+pruefe('Nie gestarteter Abend bekommt am nächsten Tag neue Zeiten', (n => n.plan.schlaf > T0 + 24 * H && n.profil.kg === 75)(R.aktuell(na, T0 + 24 * H)) && R.aktuell(na, T0) === na && R.aktuell(null, T0) === null);
+pruefe('Laufender Abend wird dabei nie verworfen', (l => R.aktuell(l, T0 + 99 * H) === l)({ ...na, laeuft: true }));
 
 aus('--- Stresstest');
 const pl = plan(T0 + 9 * H), sz = o => R.szenario(zwei, m75, pl, o, T0);

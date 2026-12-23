@@ -171,34 +171,35 @@ const Rechner = (() => {
 
   const zf = (n, s) => n.toLocaleString('de-DE', { minimumFractionDigits: s, maximumFractionDigits: s });
 
-  // roh: Textwerte aus dem Formular. maxLimit: bisheriges Limit oder null.
-  function pruefePlan(roh, jetzt, maxLimit = null) {
-    const f = {}, w = {};
-    w.alter = zahl(roh.alter);
+  // Pflicht sind nur Alter, Gewicht und Geschlecht. roh: Textwerte aus dem Formular
+  function pruefeProfil(roh) {
+    const f = {}, w = { alter: zahl(roh.alter), kg: zahl(roh.kg), sex: roh.sex };
     if (!Number.isInteger(w.alter)) f.alter = 'Bitte dein Alter in ganzen Jahren angeben.';
     else if (w.alter < 18) f.alter = 'Diese Seite ist erst ab 18.';
     else if (w.alter > 110) f.alter = 'Bitte prüfe dein Alter.';
-    w.kg = zahl(roh.kg);
     if (Number.isNaN(w.kg)) f.kg = 'Bitte dein Gewicht angeben, zum Beispiel 72,5.';
     else if (w.kg < 35 || w.kg > 250) f.kg = 'Bitte ein Gewicht von 35 bis 250 kg angeben.';
-    w.sex = roh.sex;
     if (!R[w.sex]) f.sex = 'Bitte auswählen, die Formel braucht den Wert.';
-    w.ziel = ['hin', 'normal', 'best'].includes(roh.ziel) ? roh.ziel : 'normal';
-
-    const s = vonLokal(roh.schlaf), t = vonLokal(roh.training);
-    w.schlaf = s.ms; w.training = t.ms;
-    if (s.fehler) f.schlaf = s.fehler;
-    else if (s.ms < jetzt - 24 * H || s.ms > jetzt + 48 * H) f.schlaf = 'Bitte prüfe das Datum: Es geht um den heutigen Abend.';
-    if (t.fehler) f.training = t.fehler;
-    else if (t.ms <= jetzt) f.training = 'Das Training muss in der Zukunft liegen.';
-    else if (t.ms > jetzt + 96 * H) f.training = 'Bitte prüfe das Datum: höchstens 4 Tage im Voraus.';
-    else if (!s.fehler && t.ms <= s.ms) f.training = 'Das Training muss nach der Schlafenszeit liegen.';
-
-    w.limit = zahl(roh.limit);
-    if (Number.isNaN(w.limit)) f.limit = 'Bitte ein Limit in Gramm angeben. 0 heißt: heute kein Alkohol.';
-    else if (maxLimit !== null && w.limit > maxLimit + EPS) f.limit = `Das Limit kann heute nicht mehr erhöht werden. Höchstens ${zf(maxLimit, maxLimit % 1 ? 1 : 0)} g.`;
-    else if (!f.kg && !f.sex && promille(w.limit, w) >= 2 - EPS) f.limit = 'Mit diesem Limit wären rechnerisch 2 ‰ möglich. Dort droht eine Alkoholvergiftung. Bitte wähle weniger.';
     return { ok: Object.keys(f).length === 0, werte: w, fehler: f };
+  }
+
+  // Vor dem Start muss die Schlafenszeit in der Zukunft liegen, danach darf sie vorbei sein
+  function pruefeZeiten(plan, jetzt, laeuft) {
+    const f = {}, { schlaf: s, training: t } = plan;
+    if (!laeuft && s <= jetzt) f.schlaf = 'Diese Zeit ist schon vorbei. Prüfe auch das Datum.';
+    else if (s < jetzt - 24 * H || s > jetzt + 48 * H) f.schlaf = 'Bitte prüfe das Datum: Es geht um diesen Abend.';
+    if (t <= jetzt) f.training = 'Das Training muss in der Zukunft liegen.';
+    else if (t > jetzt + 96 * H) f.training = 'Bitte prüfe das Datum: höchstens 4 Tage im Voraus.';
+    else if (t <= s) f.training = 'Das Training muss nach der Schlafenszeit liegen.';
+    return f;
+  }
+
+  // Liefert einen Fehlertext oder ''. maxLimit: bisheriges Limit nach dem Start, sonst null
+  function pruefeLimit(g, p, maxLimit = null) {
+    if (typeof g !== 'number' || !Number.isFinite(g) || g < 0) return 'Bitte ein Limit in Gramm angeben. 0 heißt: heute kein Alkohol.';
+    if (maxLimit !== null && g > maxLimit + EPS) return 'Der Abend läuft schon. Dein Limit kannst du jetzt nur noch senken.';
+    if (promille(g, p) >= 2 - EPS) return 'Damit wären rechnerisch 2 ‰ möglich. Dort droht eine Alkoholvergiftung. Bitte plane weniger.';
+    return '';
   }
 
   function pruefeGetraenk(roh) {
@@ -237,7 +238,7 @@ const Rechner = (() => {
     const p = s.profil, plan = s.plan;
     const gut = p && istZahl(p.alter, 18, 110) && istZahl(p.kg, 35, 250) && R[p.sex] &&
       plan && istZeit(plan.schlaf) && istZeit(plan.training) && plan.training > plan.schlaf &&
-      ['hin', 'normal', 'best'].includes(plan.ziel) && istZahl(s.limit, 0, 1000) &&
+      ['hin', 'normal', 'best'].includes(plan.ziel) && (s.limit === null || istZahl(s.limit, 0, 1000)) &&
       istZeit(s.beginn) && typeof s.laeuft === 'boolean';
     if (!gut) return kaputt;
     const roh = Array.isArray(s.drinks) ? s.drinks : [];
@@ -320,6 +321,37 @@ const Rechner = (() => {
     return { schlaf, training };
   }
 
+  // Zeiten zum Antippen. Feste Uhrzeiten, damit beim Tippen nichts verrutscht;
+  // alles andere geht über „Andere“.
+  function zeitwahl(jetzt, plan, laeuft) {
+    const bezug = new Date(plan.training > jetzt ? plan.schlaf : vorschlag(jetzt, plan).schlaf);
+    const tag = bezug.getDate() - (bezug.getHours() < 12 ? 1 : 0);
+    const um = (plus, h, min) => new Date(bezug.getFullYear(), bezug.getMonth(), tag + plus, h, min).getTime();
+    return {
+      schlaf: [um(0, 22, 30), um(0, 23, 30), um(1, 0, 30), um(1, 1, 30)].filter(t => laeuft || t > jetzt).map(ms => ({ ms })),
+      training: [['früh', 8], ['mittags', 12], ['nachmittags', 17], ['abends', 19]].map(([name, h]) => ({ name, ms: um(1, h, 0) }))
+        .filter(o => o.ms > jetzt && o.ms > plan.schlaf),
+    };
+  }
+
+  // Neue Schlafenszeit: Liegt das Training dann davor, rückt es auf die nächste passende Zeit
+  function mitSchlaf(jetzt, plan, schlaf, laeuft) {
+    const neu = { ...plan, schlaf };
+    if (neu.training <= schlaf) neu.training = zeitwahl(jetzt, { ...neu, training: Infinity }, laeuft).training[0]?.ms ?? schlaf + 9 * H;
+    return neu;
+  }
+
+  // Leerer Abend. Körperangaben, Ziel und gewohnte Uhrzeiten bleiben.
+  function neuerAbend(profil, jetzt, letzter) {
+    return { v: 1, laeuft: false, profil, plan: { ...vorschlag(jetzt, letzter), ziel: letzter?.ziel || 'normal' },
+      limit: null, beginn: jetzt, drinks: [], verlauf: [] };
+  }
+
+  // Ein nie gestarteter Abend von früher soll nicht mit alten Zeiten weiterleben
+  function aktuell(s, jetzt) {
+    return s && !s.laeuft && s.plan.schlaf <= jetzt ? neuerAbend(s.profil, jetzt, s.plan) : s;
+  }
+
   /* ---------- Einträge ändern ---------- */
 
   const merke = (s, e) => { s.verlauf.push(e); if (s.verlauf.length > 200) s.verlauf.shift(); };
@@ -351,8 +383,8 @@ const Rechner = (() => {
   }
 
   return { H, R, ARTEN, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
-    lage, szenario, kipppunkte, einfluss, limitStatus, zahl, alsLokal, vonLokal, pruefePlan, pruefeGetraenk,
-    pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, vorschlag, eintragen, entfernen, zeitAendern, zurueck, zf };
+    lage, szenario, kipppunkte, einfluss, limitStatus, zahl, alsLokal, vonLokal, pruefeProfil, pruefeZeiten, pruefeLimit, pruefeGetraenk,
+    pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, vorschlag, zeitwahl, mitSchlaf, neuerAbend, aktuell, eintragen, entfernen, zeitAendern, zurueck, zf };
 })();
 
 /* =====================================================================
@@ -380,7 +412,7 @@ if (typeof document !== 'undefined') (() => {
   function nimm(neu) {
     alles = neu;
     if (!person()) wer = alles.aktiv;
-    stand = person().stand;
+    stand = R.aktuell(person().stand, Date.now());
   }
   function sichern() {
     person().stand = stand;
@@ -462,12 +494,12 @@ if (typeof document !== 'undefined') (() => {
       if (b.dataset.ansicht === ansicht) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     geist = null;
-    if (ansicht === 'plan' && (vorher !== 'plan' || !feld || gefuelltFuer !== wer)) planFuellen();
+    if (ansicht === 'plan' && (vorher !== 'plan' || gefuelltFuer !== wer)) planFuellen();
     if (ansicht === 'stress') { $('kurzinfo').hidden = true; stressStart(); }
     $('tafel').scrollTop = 0;
     window.scrollTo(0, 0);
     zeichnen();
-    if (feld) { $(feld).scrollIntoView({ block: 'center' }); $(feld).focus({ preventScroll: true }); }
+    if (feld) { const f = $(feld); f.scrollIntoView({ block: 'center' }); (f.matches('input') ? f : f.querySelector('[aria-pressed=true]') || f.querySelector('button'))?.focus({ preventScroll: true }); }
   }
   document.querySelectorAll('nav [data-ansicht]').forEach(b => b.addEventListener('click', () => zeige(b.dataset.ansicht)));
 
@@ -722,14 +754,10 @@ if (typeof document !== 'undefined') (() => {
   let geist = null;                               // Getränk unter dem Mauszeiger
   function buehnenbild(jetzt) {
     if (ansicht === 'plan') {
-      const w = R.pruefePlan(planRoh(), jetzt).werte, vor = aktiv() ? stand.plan : vorschlagZeiten();
-      const koerper = w.kg >= 35 && w.kg <= 250 && R.R[w.sex];
-      let schlaf = w.schlaf ?? vor.schlaf, training = w.training ?? vor.training;
-      if (Math.abs(training - jetzt) > 10 * 24 * H || Math.abs(schlaf - jetzt) > 10 * 24 * H) ({ schlaf, training } = vor);
-      const plan = { schlaf, training, ziel: w.ziel };
-      const grenze = w.limit > 0 && koerper && R.promille(w.limit, w) < 2;
-      if (aktiv()) return { drinks: koerper ? stand.drinks : [], p: koerper ? w : stand.profil, plan, felder: true };
-      return { drinks: grenze ? [{ id: 0, art: 'limit', ml: w.limit / 0.8, vol: 100, t: jetzt }] : [], p: koerper ? w : { kg: 75, sex: 'w' }, plan, felder: true, gedacht: true, offen: !koerper };
+      if (!stand) return { drinks: [] };
+      const { profil: p, plan } = stand, g = R.zahl($('f-limit').value);
+      if (aktiv()) return { drinks: stand.drinks, p, plan };
+      return { drinks: g > 0 && R.promille(g, p) < 2 ? [{ id: 0, art: 'limit', ml: g / 0.8, vol: 100, t: jetzt }] : [], p, plan, gedacht: true };
     }
     if (ansicht === 'stress') {
       const { drinks, p, plan, o } = stressEingabe(jetzt), k = R.szenario(drinks, p, plan, o, jetzt);
@@ -764,10 +792,13 @@ if (typeof document !== 'undefined') (() => {
 
   let lesbar = null;                              // Daten für das Ablesen mit Maus oder Finger
   function zeichneBuehne(jetzt) {
+    const bild = buehnenbild(jetzt), { drinks, p, plan } = bild;
+    const alle = [...drinks, ...(bild.echt?.drinks || []), ...(bild.geist || [])];
+    // Ein leeres Diagramm sagt nichts: erst zeigen, wenn es etwas zu sehen gibt
+    document.body.dataset.kurve = alle.length ? 'an' : 'aus';
+    $('verlauf').hidden = $('legende').hidden = !alle.length;
     const B = $('verlauf').clientWidth, HO = $('verlauf').clientHeight;
     if (!B || !HO) return;
-    const bild = buehnenbild(jetzt), { drinks, p, plan } = bild;
-    const alle = [...drinks, ...(bild.echt?.drinks || [])];
     const anfang = Math.min(jetzt, ...alle.map(d => d.t));
     const b = Math.max(plan.training, bild.echt?.plan.training || 0, jetzt + H);
     const a = anfang - (b - anfang) * 0.09;       // etwas Luft links, damit die erste Pille Platz hat
@@ -810,7 +841,7 @@ if (typeof document !== 'undefined') (() => {
     s.append(svg('line', { class: 'faden', x1: x(jetzt), x2: x(jetzt), y1: 20, y2: grund }));
     const imBild = t => Math.min(b, Math.max(a, t));
     const cS = R.wert(drinks, plan.schlaf, R.LANGSAM, p, true), cT = R.wert(drinks, plan.training, R.LANGSAM, p);
-    const ampel = plan.training <= jetzt || bild.offen ? null : bild.ampel || R.lage(drinks, p, plan).ampel;
+    const ampel = plan.training <= jetzt ? null : bild.ampel || R.lage(drinks, p, plan).ampel;
     const xs = x(imBild(plan.schlaf)), xt = x(imBild(plan.training));
     s.append(svg('line', { class: 'faden schlaf', x1: xs, x2: xs, y1: Math.min(y(cS), grund), y2: grund + 28 }));
     s.append(svg('line', { class: 'faden', x1: xt, x2: xt, y1: y(cT), y2: grund + 28 }));
@@ -828,9 +859,9 @@ if (typeof document !== 'undefined') (() => {
     };
     const gehe = feld => () => zeige('plan', feld);
     const kT = setzeKnoten('training', 'training', ['Training', ampel ? `${uhr(plan.training)}, ${FARBE[ampel]}` : uhr(plan.training)],
-      `Training ${tagUhr(plan.training)}${ampel ? `, Ampel ${FARBE[ampel]}: ${AMPEL[ampel]}` : ''}. Zeit ändern`, ansicht === 'stress' ? null : gehe('f-training'));
+      `Training ${tagUhr(plan.training)}${ampel ? `, Ampel ${FARBE[ampel]}: ${AMPEL[ampel]}` : ''}. Zeit ändern`, ansicht === 'stress' ? null : gehe('wann-training'));
     if (ampel) kT.dataset.ampel = ampel; else delete kT.dataset.ampel;
-    const kS = setzeKnoten('schlaf', 'schlaf', ['Schlafen', uhr(plan.schlaf)], `Schlafen ${tagUhr(plan.schlaf)}. Zeit ändern`, ansicht === 'stress' ? null : gehe('f-schlaf'));
+    const kS = setzeKnoten('schlaf', 'schlaf', ['Schlafen', uhr(plan.schlaf)], `Schlafen ${tagUhr(plan.schlaf)}. Zeit ändern`, ansicht === 'stress' ? null : gehe('wann-schlaf'));
     const [tLinks] = lege(kT, xt, grund + 28);
     lege(kS, Math.min(xs, tLinks - 6 - kS.offsetWidth / 2), grund + 28);
 
@@ -860,9 +891,6 @@ if (typeof document !== 'undefined') (() => {
     jw.hidden = gruppen.some(gr => Math.abs(gr.x - x(jetzt)) < 80) && spitze > max * 0.6;
     jw.style.transform = `translate(${Math.max(4, x(jetzt) - 14)}px, 0)`;
 
-    const leer = $('verlauf-leer');
-    leer.hidden = drinks.length > 0 || !!geistKurve;
-    leer.textContent = ansicht === 'plan' && !aktiv() ? 'Trag deine Angaben und ein Limit ein. Dann siehst du hier, wie der Abend verläuft, wenn du es erreichst.' : 'Noch kein Alkohol eingetragen.';
     $('legende-titel').textContent = ansicht === 'stress' ? 'Szenario' : ansicht === 'plan' && !aktiv() ? 'Wenn du dein Limit jetzt erreichst' : 'Promille';
     $('legende-echt').hidden = !echt;
     lesbar = { a, b, li, breite: B - li - re, x, B, wert: t => spanne(R.wert(drinks, t, bild.nurUnten ? R.LANGSAM : R.SCHNELL, p, true), R.wert(drinks, t, R.LANGSAM, p, true)), an: drinks.length > 0 };
@@ -995,84 +1023,136 @@ if (typeof document !== 'undefined') (() => {
   }
 
   /* ---------- Plan ---------- */
-  const vorschlagZeiten = () => R.vorschlag(Date.now(), stand?.plan);
-  const radio = (n, v) => document.querySelectorAll(`#planform [name=${n}]`).forEach(r => { r.checked = r.value === v; });
+  const radio = (n, v) => document.querySelectorAll(`#ansicht-plan [name=${n}]`).forEach(r => { r.checked = r.value === v; });
   let gefuelltFuer = 0;
   function planFuellen() {
     gefuelltFuer = wer;
-    const laeuft = aktiv(), p = stand?.profil;
-    document.querySelectorAll('#planform .fehler').forEach(e => { e.textContent = ''; });
-    document.querySelectorAll('#planform [aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
-    $('plan-titel').textContent = person().name ? `Hallo ${person().name}` : laeuft ? 'Dein Plan' : 'Dein Abend';
-    $('plan-einleitung').textContent = laeuft
-      ? 'Hier kannst du Zeiten und Angaben anpassen. Dein Limit kannst du nur senken.'
-      : 'Wie wirkt sich Alkohol heute auf deinen Schlaf und dein Training aus? Leg am besten vor dem ersten Getränk ein Limit fest.';
-    $('plan-senden').textContent = laeuft ? 'Änderungen speichern' : 'Abend starten';
-    const z = laeuft ? stand.plan : vorschlagZeiten();
+    const p = stand?.profil;
+    for (const f of ['name', 'alter', 'kg', 'limit']) fehler('f-' + f, 'e-' + f);
+    fehler(null, 'e-sex');
     $('f-name').value = person().name;
     $('f-alter').value = p ? p.alter : '';
     $('f-kg').value = p ? String(p.kg).replace('.', ',') : '';
     radio('sex', p ? p.sex : '');
-    radio('ziel', stand ? stand.plan.ziel : 'normal');
-    $('f-schlaf').value = R.alsLokal(z.schlaf);
-    $('f-training').value = R.alsLokal(z.training);
-    $('f-limit').value = laeuft ? String(stand.limit).replace('.', ',') : '';
+    $('f-limit').value = stand && stand.limit !== null ? String(stand.limit).replace('.', ',') : '';
+    $('angaben').open = !stand;
     limitInfo();
   }
-  const planRoh = () => Object.fromEntries(new FormData($('planform')));
+
+  // Schlafen und Training: antippen, „Andere“ öffnet die genaue Zeit
+  const WANN = { schlaf: 'Schlafen', training: 'Training' };
+  function zeichneZeiten() {
+    const jetzt = Date.now(), plan = stand.plan, wahl = R.zeitwahl(jetzt, plan, aktiv());
+    for (const art of ['schlaf', 'training']) {
+      const ms = plan[art], fest = wahl[art].some(o => o.ms === ms);
+      const pille = (text, unter, an, klick) => el('button', { type: 'button', class: 'zeitpille', 'aria-pressed': String(an), klick }, el('b', { text }), unter && el('span', { text: unter }));
+      setzeMeldung($('wahl-' + art), JSON.stringify([ms, fest, wahl[art]]), () => [
+        ...wahl[art].map(o => o.name ? pille(o.name, uhr(o.ms), o.ms === ms, () => setzeZeit(art, o.ms)) : pille(uhr(o.ms), '', o.ms === ms, () => setzeZeit(art, o.ms))),
+        pille('Andere', fest ? '' : tagUhr(ms), !fest, () => wannDialog(art))]);
+    }
+    radio('ziel', plan.ziel);
+    $('wann-tag').textContent = `${WANN.schlaf} ${tagUhr(plan.schlaf)}, ${WANN.training} ${tagUhr(plan.training)}.`;
+  }
+  // Liefert einen Fehlertext, wenn die Zeit nicht passt
+  function setzeZeit(art, ms) {
+    if (!auffrischen() || !stand) { zeige('heute'); return ''; }
+    const jetzt = Date.now(), alt = stand.plan.training;
+    const plan = art === 'schlaf' ? R.mitSchlaf(jetzt, stand.plan, ms, aktiv()) : { ...stand.plan, training: ms };
+    const f = R.pruefeZeiten(plan, jetzt, aktiv());
+    if (f[art]) return f[art];
+    stand.plan = plan;
+    sichern();
+    zeichnen();
+    $('wahl-' + art).querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+    if (art === 'schlaf' && plan.training !== alt) kurzinfo(`Dein Training liegt jetzt auf ${tagUhr(plan.training)}, damit es nach dem Schlafen kommt.`, false);
+    return '';
+  }
+  let wannArt = 'schlaf';
+  function wannDialog(art) {
+    wannArt = art;
+    $('t-wann').textContent = WANN[art];
+    $('w-zeit').value = R.alsLokal(stand.plan[art]);
+    fehler('w-zeit', 'e-wann');
+    $('d-wann').showModal();
+  }
+  $('wannform').addEventListener('submit', e => {
+    e.preventDefault();
+    const z = R.vonLokal($('w-zeit').value), f = z.fehler || setzeZeit(wannArt, z.ms);
+    fehler('w-zeit', 'e-wann', f);
+    if (!f) $('d-wann').close();
+  });
+  $('wann').addEventListener('change', e => {
+    if (e.target.name !== 'ziel') return;
+    const ziel = e.target.value;
+    if (!auffrischen() || !stand) { zeige('heute'); return; }
+    stand.plan.ziel = ziel;
+    sichern();
+    limitInfo();
+    zeichnen();
+  });
+
+  // Über dich
+  $('profilform').addEventListener('submit', e => {
+    e.preventDefault();
+    const roh = Object.fromEntries(new FormData($('profilform')));
+    if (!auffrischen()) { zeige('heute'); return; }
+    const r = R.pruefeProfil(roh), n = R.pruefeName(roh.name, alles.personen, wer), neu = !stand;
+    fehler('f-name', 'e-name', n.fehler);
+    for (const f of ['alter', 'kg']) fehler('f-' + f, 'e-' + f, r.fehler[f]);
+    fehler(null, 'e-sex', r.fehler.sex);
+    if (!r.ok || n.fehler) {
+      const ziel = [...document.querySelectorAll('#profilform .fehler')].find(x => x.textContent).closest('.feld, fieldset');
+      ziel.scrollIntoView({ block: 'center' });
+      ziel.querySelector('input').focus({ preventScroll: true });
+      return;
+    }
+    person().name = n.name;
+    if (neu) stand = R.neuerAbend(r.werte, Date.now(), null); else stand.profil = r.werte;
+    ladeMeldung = '';
+    sichern();
+    planFuellen();
+    zeige('plan');
+    if (!neu) kurzinfo('Angaben gespeichert.', false);
+  });
+
+  // Limit
   function limitInfo() {
-    const roh = planRoh(), g = R.zahl(roh.limit), kg = R.zahl(roh.kg);
+    if (!stand) return;
+    const g = R.zahl($('f-limit').value), kg = stand.profil.kg;
     let t = '';
     if (!Number.isNaN(g) && g <= 1000) {
-      t = g === 0 ? '0 g: heute kein Alkohol.' : `${g0(g)} entsprechen etwa ${zf(g / 20, g % 20 ? 1 : 0)} Bier (0,5 l).`;
-      if (g > 0 && kg >= 35 && kg <= 250) {
-        const gkg = g / kg, a = R.ampel(gkg, 0, roh.ziel);
-        t += ` Das sind ${zf(gkg, 2)} g/kg: Ampel ${a === 'rot' ? '' : 'mindestens '}${FARBE[a]}${a === 'rot' ? '' : ', mit Restalkohol beim Training Rot'}.`;
-      }
+      const a = R.ampel(g / kg, 0, stand.plan.ziel);
+      t = g === 0 ? '0 g: heute kein Alkohol.' : `${g0(g)} entsprechen etwa ${zf(g / 20, g % 20 ? 1 : 0)} Bier (0,5 l). Das sind ${zf(g / kg, 2)} g/kg: Ampel ${a === 'rot' ? '' : 'mindestens '}${FARBE[a]}.`;
     }
     $('limit-info').textContent = t;
     $('limit-info').hidden = !t;
-    $('limit-plus').disabled = aktiv() && !(g + 10 <= stand.limit);
-    $('limit-minus').disabled = !(g > 0);
   }
-  $('planform').addEventListener('input', () => { limitInfo(); zeichneBuehne(Date.now()); });
-  const schiebe = um => {
-    const g = R.zahl($('f-limit').value);
-    $('f-limit').value = String(Math.max(0, Math.round(((Number.isNaN(g) ? 0 : g) + um) * 10) / 10)).replace('.', ',');
-    limitInfo();
-    zeichneBuehne(Date.now());
-  };
-  $('limit-plus').addEventListener('click', () => schiebe(10));
-  $('limit-minus').addEventListener('click', () => schiebe(-10));
-
-  $('planform').addEventListener('submit', e => {
+  $('limitform').addEventListener('input', () => { limitInfo(); zeichneBuehne(Date.now()); });
+  $('limitform').addEventListener('submit', e => {
     e.preventDefault();
-    const roh = planRoh();
-    if (!auffrischen()) { zeige('heute'); return; }
-    const laeuft = aktiv(), jetzt = Date.now();
-    const r = R.pruefePlan(roh, jetzt, laeuft ? stand.limit : null), n = R.pruefeName(roh.name, alles.personen, wer);
-    fehler('f-name', 'e-name', n.fehler);
-    for (const f of ['alter', 'kg', 'schlaf', 'training', 'limit']) fehler('f-' + f, 'e-' + f, r.fehler[f]);
-    fehler(null, 'e-sex', r.fehler.sex);
-    if (!r.ok || n.fehler) {
-      const ziel = [...document.querySelectorAll('#planform .fehler')].find(x => x.textContent);
-      ziel.closest('.feld, fieldset').scrollIntoView({ block: 'center' });
-      ziel.closest('.feld, fieldset').querySelector('input').focus({ preventScroll: true });
-      return;
-    }
-    const w = r.werte;
-    person().name = n.name;
-    stand = { v: 1, laeuft: true, profil: { alter: w.alter, kg: w.kg, sex: w.sex },
-      plan: { schlaf: w.schlaf, training: w.training, ziel: w.ziel }, limit: w.limit,
-      beginn: laeuft ? stand.beginn : jetzt, drinks: laeuft ? stand.drinks : [], verlauf: laeuft ? stand.verlauf : [] };
-    ladeMeldung = '';
+    const g = R.zahl($('f-limit').value);
+    if (!auffrischen() || !stand) { zeige('heute'); return; }
+    const f = R.pruefeLimit(g, stand.profil, aktiv() ? stand.limit : null);
+    fehler('f-limit', 'e-limit', f);
+    if (f) return;
+    if (!aktiv()) { stand.laeuft = true; stand.beginn = Date.now(); }
+    stand.limit = g;
     sichern();
     zeichneListe();
     zeige('heute');
-    kurzinfo(laeuft ? 'Plan gespeichert.' : 'Abend gestartet.', false);
   });
 
   function zeichnePlan() {
+    const n = person().name;
+    document.body.toggleAttribute('data-neu', !stand);
+    $('plan-titel').textContent = !stand ? 'Alkohol heute, Training morgen?' : n ? `Hallo ${n}` : 'Dein Abend';
+    $('plan-einleitung').textContent = !stand
+      ? 'Was kann ein Abend mit Alkohol für Schlaf und Training bedeuten? Drei Angaben reichen für eine grobe Schätzung.'
+      : 'Leg am besten vor dem ersten Getränk fest, was du vorhast.';
+    $('profil-senden').textContent = stand ? 'Angaben speichern' : 'Weiter';
+    $('wann').hidden = $('limitform').hidden = !stand;
+    $('limit-senden').textContent = aktiv() ? 'Limit senken' : 'Abend starten';
+    if (stand) zeichneZeiten();
     const vorbei = aktiv() && stand.plan.training <= Date.now();
     const rest = aktiv() && R.wert(stand.drinks, Date.now(), R.LANGSAM, stand.profil) > 0;
     $('neuer-abend-karte').hidden = !vorbei;
@@ -1083,15 +1163,16 @@ if (typeof document !== 'undefined') (() => {
   }
   $('neuer-abend').addEventListener('click', () => {
     if (!auffrischen() || !aktiv()) { zeige('heute'); return; }
-    stand = { ...stand, laeuft: false, drinks: [], verlauf: [] };
+    stand = R.neuerAbend(stand.profil, Date.now(), stand.plan);
     basisGewaehlt = false;
     sichern();
+    planFuellen();
     zeige('plan');
   });
   /* ---------- Profile ---------- */
   function wechsle(id, feld) {
     wer = id;
-    stand = person().stand;
+    stand = R.aktuell(person().stand, Date.now());
     ladeMeldung = ''; basisGewaehlt = false;
     document.querySelectorAll('#ansicht-stress input').forEach(i => { i.checked = i.defaultChecked; });
     $('kurzinfo').hidden = true;
@@ -1150,6 +1231,7 @@ if (typeof document !== 'undefined') (() => {
     document.querySelectorAll('#ansicht-stress input').forEach(i => { i.checked = i.defaultChecked; });
     zeige('plan');
     planFuellen();
+    zeichnen();
     kurzinfo('Alles gelöscht.', false);
   });
 
