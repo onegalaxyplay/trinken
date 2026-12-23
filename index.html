@@ -11,7 +11,7 @@
 <title>Trinken und Training – grobe Schätzung</title>
 <meta name="description" content="Schätzt grob, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -30,7 +30,6 @@
     </div>
     <nav class="leiste" aria-label="Bereiche">
       <button type="button" data-ansicht="heute">Heute</button>
-      <button type="button" data-ansicht="stress">Stresstest</button>
       <button type="button" data-ansicht="plan">Plan</button>
       <button type="button" class="notfallknopf" data-notfall>Notfall</button>
     </nav>
@@ -38,6 +37,14 @@
 
   <div id="meldungen" class="hinweise" role="status"></div>
   <div id="warnungen" class="hinweise" role="alert"></div>
+
+  <div id="ampelkarte" class="urteil" hidden>
+    <p class="rubrik" id="ampel-wann"></p>
+    <h2 class="wort" id="ampel-titel"></h2>
+    <p class="grund" id="ampel-grund"></p>
+    <p class="klein" id="ampel-hinweis">Die Ampel ist eine Faustregel. Grün heißt nicht unbedenklich.</p>
+  </div>
+  <div id="plan-warnung" class="hinweise" role="alert"></div>
 
   <div id="verlauf" class="verlauf">
     <div id="kurve"></div>
@@ -52,17 +59,28 @@
     <span id="legende-echt" hidden><svg width="30" height="8" aria-hidden="true"><line class="l-echt" x1="2" y1="4" x2="28" y2="4"/></svg>ohne Szenario</span>
   </div>
 
+  <div id="uebernehmen" class="uebernehmen" hidden>
+    <p class="klein" id="plan-annahme">Annahme: gleichmäßig über den Abend verteilt, das letzte Getränk eine halbe Stunde vor dem Schlafen.</p>
+    <p class="steht" id="limit-steht" role="status"></p>
+    <button type="button" class="knopf haupt" id="limit-senden">Als Limit übernehmen</button>
+    <button type="button" class="knopf" id="limit-null">Heute kein Alkohol</button>
+    <button type="button" class="knopf" id="zum-abend">Zum Abend</button>
+    <p class="klein" id="limit-info"></p>
+  </div>
+
   <section id="eintragen" class="eintragen" aria-labelledby="t-eintragen" hidden>
     <div class="eintragen-kopf">
       <h2 id="t-eintragen">Getränk eintragen</h2>
       <button type="button" class="knopf leise" id="rueckgaengig">Rückgängig</button>
     </div>
+    <p class="klein" id="eintragen-text">Tippe an, was du heute trinken möchtest. Das ist nur dein Plan, eingetragen wird noch nichts.</p>
     <div class="getraenke">
       <button type="button" class="pille" data-art="bier"><b>Bier</b><span>0,5 l 5 %</span><em></em></button>
       <button type="button" class="pille" data-art="wein"><b>Wein</b><span>0,2 l 12 %</span><em></em></button>
       <button type="button" class="pille" data-art="shot"><b>Shot</b><span>4 cl 40 %</span><em></em></button>
       <button type="button" class="pille" id="eigenes"><b>Eigenes</b><span>ml und %</span><em class="ohne">wählen</em></button>
     </div>
+    <ul id="geplant" class="chips" aria-label="Geplant"></ul>
   </section>
 </main>
 
@@ -71,16 +89,10 @@
 
     <!-- ===== Heute ===== -->
     <section id="ansicht-heute" hidden>
-      <div id="ampelkarte" class="urteil">
-        <p class="rubrik" id="ampel-wann"></p>
-        <h2 class="wort" id="ampel-titel"></h2>
-        <p class="erklaerung" id="ampel-grund"></p>
-        <p class="klein">Die Ampel ist eine Faustregel. Grün heißt nicht unbedenklich.</p>
-      </div>
-
       <h3 class="abschnitt">Dein Limit</h3>
       <div class="zeile"><span id="limit-hinweis"></span><b id="limit-text"></b></div>
       <div class="balken" aria-hidden="true"><div id="limit-balken"></div></div>
+      <button type="button" class="knopf" id="limit-setzen">Limit festlegen</button>
 
       <h3 class="abschnitt">Stand jetzt</h3>
       <dl id="werte" class="werte"></dl>
@@ -105,15 +117,28 @@
       <details><summary>Promillewerte als Tabelle</summary><div id="diagramm-tabelle"></div></details>
     </section>
 
-    <!-- ===== Stresstest ===== -->
-    <section id="ansicht-stress" hidden>
-      <div id="stress-kombi" aria-live="polite"></div>
+    <!-- ===== Plan ===== -->
+    <section id="ansicht-plan" hidden>
+      <h2 class="wort" id="plan-titel"></h2>
+      <p id="plan-einleitung"></p>
+
+      <div id="wann" class="felder">
+        <fieldset id="wann-schlaf"><legend>Wann gehst du schlafen?</legend><div class="zeiten" id="wahl-schlaf"></div></fieldset>
+        <fieldset id="wann-training"><legend>Wann trainierst du?</legend><div class="zeiten" id="wahl-training"></div></fieldset>
+        <p class="klein" id="wann-tag"></p>
+        <fieldset><legend>Trainingsziel</legend><div class="wahl stapel">
+          <label><input type="radio" name="ziel" value="hin"><span>Nur hingehen</span></label>
+          <label><input type="radio" name="ziel" value="normal" checked><span>Normal trainieren</span></label>
+          <label><input type="radio" name="ziel" value="best"><span>Bestleistung oder Muskelaufbau</span></label>
+        </div></fieldset>
+      </div>
+
+      <details id="wenn"><summary>Was wäre, wenn?</summary>
       <p class="klein">Nur eine Simulation, eingetragen wird nichts. Die Szenarien sind Warnungen, keine Ziele.</p>
-      <h3 class="abschnitt">Was wäre, wenn</h3>
       <div class="felder">
-      <fieldset><legend>Ausgangslage</legend><div class="wahl" data-wahl="basis">
+      <fieldset id="basis"><legend>Ausgangslage</legend><div class="wahl">
+        <label><input type="radio" name="basis" value="plan" checked><span>Mein Plan</span></label>
         <label><input type="radio" name="basis" value="ist"><span>Bisher eingetragen</span></label>
-        <label><input type="radio" name="basis" value="limit"><span>Limit wird erreicht</span></label>
       </div></fieldset>
       <fieldset><legend>Zusätzliche Getränke</legend><div class="wahl">
         <label><input type="radio" name="mehr" value="0" checked><span>keine</span></label>
@@ -142,39 +167,19 @@
       <label class="haken"><input type="checkbox" name="kurz"><span>Unter 6 h Schlaf</span></label>
       </div>
 
+      <div id="wenn-inhalt">
       <h3 class="abschnitt">Kipppunkte</h3>
       <ul id="kipppunkte" class="punkte"></ul>
 
       <h3 class="abschnitt">Größter Einflussfaktor</h3>
       <div id="einfluss"></div>
 
-      <h3 class="abschnitt">Alle Szenarien im Vergleich</h3>
-      <div id="stress-tabelle"></div>
-      <p class="klein">„Später“ verschiebt alle Getränke und das Schlafen gemeinsam nach hinten, das ist die vorsichtige Annahme. Zusätzliche Getränke zählen ab jetzt.</p>
-    </section>
-
-    <!-- ===== Plan ===== -->
-    <section id="ansicht-plan" hidden>
-      <h2 class="wort" id="plan-titel"></h2>
-      <p id="plan-einleitung"></p>
-
-      <div id="wann" class="felder">
-        <fieldset id="wann-schlaf"><legend>Wann gehst du schlafen?</legend><div class="zeiten" id="wahl-schlaf"></div></fieldset>
-        <fieldset id="wann-training"><legend>Wann trainierst du?</legend><div class="zeiten" id="wahl-training"></div></fieldset>
-        <p class="klein" id="wann-tag"></p>
-        <fieldset><legend>Trainingsziel</legend><div class="wahl stapel">
-          <label><input type="radio" name="ziel" value="hin"><span>Nur hingehen</span></label>
-          <label><input type="radio" name="ziel" value="normal" checked><span>Normal trainieren</span></label>
-          <label><input type="radio" name="ziel" value="best"><span>Bestleistung oder Muskelaufbau</span></label>
-        </div></fieldset>
+      <details><summary>Alle Szenarien im Vergleich</summary>
+      <div id="wenn-tabelle"></div>
+      <p class="klein">„Später“ verschiebt alle Getränke und das Schlafen gemeinsam nach hinten, das ist die vorsichtige Annahme. Zusätzliche Getränke zählen am Ende des Abends.</p>
+      </details>
       </div>
-
-      <form id="limitform" class="felder" novalidate autocomplete="off">
-        <div class="feld"><label for="f-limit">Dein Limit in Gramm Alkohol</label><input id="f-limit" name="limit" inputmode="decimal" aria-describedby="limit-info e-limit"><p class="fehler" id="e-limit"></p></div>
-        <p id="limit-info" class="erklaerung" hidden></p>
-        <p class="klein">Bier 0,5 l hat 20 g, Wein 0,2 l 19,2 g, Shot 4 cl 12,8 g. Dein Limit ist deine Entscheidung, keine sichere Menge. Nach dem Start kannst du es nur noch senken.</p>
-        <button type="submit" class="knopf haupt" id="limit-senden">Abend starten</button>
-      </form>
+      </details>
 
       <details id="angaben"><summary>Deine Angaben</summary>
         <form id="profilform" class="felder" novalidate autocomplete="off">
@@ -246,14 +251,14 @@
 <dialog id="d-eigenes" aria-labelledby="t-eigenes">
   <form id="eigenesform" class="felder" novalidate autocomplete="off">
     <h2 id="t-eigenes" class="wort">Eigenes Getränk</h2>
-    <div id="gemerkt" hidden><p class="rubrik alkohol">Gemerkt, ein Tipp trägt es ein</p><ul id="gemerkt-liste" class="chips"></ul></div>
+    <div id="gemerkt" hidden><p class="rubrik alkohol" id="gemerkt-titel"></p><ul id="gemerkt-liste" class="chips"></ul></div>
     <div class="feldpaar">
       <div class="feld"><label for="g-ml">Menge in ml</label><input id="g-ml" inputmode="decimal" aria-describedby="e-ml"><p class="fehler" id="e-ml"></p></div>
       <div class="feld"><label for="g-vol">Alkohol in Vol.-%</label><input id="g-vol" inputmode="decimal" aria-describedby="e-vol"><p class="fehler" id="e-vol"></p></div>
     </div>
     <div class="feld"><label for="g-zeit">Uhrzeit</label><input id="g-zeit" type="datetime-local" aria-describedby="e-gzeit"><p class="fehler" id="e-gzeit"></p></div>
     <div class="feld"><label for="g-name">Name zum Merken (freiwillig)</label><input id="g-name" maxlength="24" placeholder="zum Beispiel Radler" spellcheck="false" aria-describedby="g-name-hilfe"><p class="klein" id="g-name-hilfe">Mit Namen steht das Getränk beim nächsten Mal hier bereit.</p></div>
-    <button type="submit" class="knopf haupt">Eintragen</button>
+    <button type="submit" class="knopf haupt" id="eigenes-senden">Eintragen</button>
     <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
   </form>
 </dialog>
@@ -297,6 +302,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=4"></script>
+<script src="script.js?v=5"></script>
 </body>
 </html>

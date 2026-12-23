@@ -63,12 +63,14 @@ pruefe('2:30 am Umstellungstag gibt es nicht', !!R.vonLokal('2027-03-28T02:30').
 pruefe('Trinkzeit in der Zukunft abgelehnt', !!R.pruefeTrinkzeit('2027-01-15T21:00', T0, T0).fehler && !R.pruefeTrinkzeit('2027-01-15T19:00', T0, T0).fehler);
 
 aus('--- Einträge und Speicher');
-const stand = () => ({ v: 1, laeuft: true, profil: { alter: 25, kg: 75, sex: 'm' }, plan: plan(T0 + 21 * H), limit: 40, beginn: T0, drinks: [], verlauf: [] });
+const stand = () => ({ v: 1, laeuft: true, profil: { alter: 25, kg: 75, sex: 'm' }, plan: plan(T0 + 21 * H), limit: 40, limitText: '2 × Bier', vorhaben: [{ art: 'bier', ml: 500, vol: 5 }, { art: 'bier', ml: 500, vol: 5 }], beginn: T0, drinks: [], verlauf: [] });
 let s = stand();
 for (let i = 0; i < 50; i++) R.eintragen(s, { art: 'bier', ml: 500, vol: 5, t: T0 });
 pruefe('50 Einträge zur selben Millisekunde', s.drinks.length === 50 && new Set(s.drinks.map(d => d.id)).size === 50 && nah(R.summe(s.drinks), 1000, 1e-6));
 let neu = R.lesen(JSON.stringify(s));
-pruefe('Alter Abend ohne Profil wird verlustfrei übernommen', neu.alles.personen.length === 1 && JSON.stringify(neu.alles.personen[0].stand) === JSON.stringify(s) && !neu.meldung);
+pruefe('Abend ohne Profil wird verlustfrei übernommen', neu.alles.personen.length === 1 && JSON.stringify(neu.alles.personen[0].stand) === JSON.stringify(s) && !neu.meldung);
+const { limitText: _l, vorhaben: _v, ...frueher } = s, ausAlt = R.lesen(JSON.stringify(frueher)).alles.personen[0].stand;
+pruefe('Format der veröffentlichten Fassung (ohne Vorhaben) bleibt lesbar', ausAlt.limit === 40 && ausAlt.drinks.length === 50 && ausAlt.vorhaben.length === 0 && ausAlt.limitText === '');
 s = neu.alles.personen[0].stand;
 R.entfernen(s, 7); R.zeitAendern(s, 8, T0 - H);
 R.zurueck(s); pruefe('Rückgängig: Uhrzeit', s.drinks.find(d => d.id === 8).t === T0);
@@ -113,7 +115,20 @@ pruefe('Auch ohne passende Zeit bleibt das Training danach', (p => p.training > 
 pruefe('Nie gestarteter Abend bekommt am nächsten Tag neue Zeiten', (n => n.plan.schlaf > T0 + 24 * H && n.profil.kg === 75)(R.aktuell(na, T0 + 24 * H)) && R.aktuell(na, T0) === na && R.aktuell(null, T0) === null);
 pruefe('Laufender Abend wird dabei nie verworfen', (l => R.aktuell(l, T0 + 99 * H) === l)({ ...na, laeuft: true }));
 
-aus('--- Stresstest');
+aus('--- Planen in Getränken');
+const B = { art: 'bier', ml: 500, vol: 5 }, W = { art: 'wein', ml: 200, vol: 12 }, ps = { schlaf: T0 + 3.5 * H, training: T0 + 21 * H, ziel: 'normal' };
+const zeiten = (n, j = T0, b = null) => R.planGetraenke(Array(n).fill(B), ps, j, b).map(d => (d.t - T0) / H);
+pruefe('3 Bier: gleichmäßig, letztes 30 min vor dem Schlafen', zeiten(3).join() === '0,1.5,3', zeiten(3).join(' h, ') + ' h');
+pruefe('Früh am Tag geplant: höchstens 4 h vor dem Schlafen', zeiten(2, T0 - 9 * H).join() === '-0.5,3');
+pruefe('Ein Getränk zählt vorsichtig am Ende', zeiten(1).join() === '3');
+pruefe('Kurz vor oder nach der Schlafenszeit: nie in der Vergangenheit', zeiten(3, T0 + 3.2 * H).every(x => x >= 3.2) && zeiten(2, T0 + 5 * H).every(x => x === 5));
+pruefe('Laufender Abend: Plan beginnt mit dem Abend', zeiten(2, T0 + 2 * H, T0 - H).join() === '-1,3');
+pruefe('Leeres Vorhaben', zeiten(0).length === 0 && R.beschreibe([]) === '');
+pruefe('Gramm bleiben genau gleich', nah(R.summe(R.planGetraenke([B, W, B], ps, T0)), 59.2, 1e-9));
+pruefe('Beschreibung fasst zusammen', R.beschreibe([B, W, B, { art: 'eigenes', name: 'Radler', ml: 500, vol: 2.5 }, { art: 'eigenes', ml: 330, vol: 4.9 }]) === '2 × Bier, 1 × Wein, 1 × Radler, 1 × 330 ml mit 4,9 %', R.beschreibe([B, W, B]));
+pruefe('Kaputtes Vorhaben schadet nicht', (x => x.vorhaben.length === 1 && x.limit === 40)(R.lesen(JSON.stringify({ ...stand(), vorhaben: [B, null, { ml: 'x' }] })).alles.personen[0].stand));
+
+aus('--- Was wäre, wenn');
 const pl = plan(T0 + 9 * H), sz = o => R.szenario(zwei, m75, pl, o, T0);
 pruefe('Ausgangslage 2 Bier, Training nach 9 h: Gelb', sz({}).ampel === 'gelb');
 pruefe('Training 2 h früher: Restalkohol, Rot', sz({ frueher: 2 }).oben > 0 && sz({ frueher: 2 }).ampel === 'rot');
