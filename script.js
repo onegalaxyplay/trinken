@@ -227,12 +227,12 @@ const Rechner = (() => {
   const istGetraenk = d => !!d && typeof d === 'object' && istZahl(d.id, 1, 1e9) &&
     istZahl(d.ml, 1, 2000) && istZahl(d.vol, 0.0001, 96) && istZeit(d.t);
 
-  // Liefert { stand, meldung }. Kaputtes wird verworfen, nie stillschweigend.
-  function lesen(text) {
-    if (text === null || text === undefined) return { stand: null, meldung: '' };
-    const kaputt = { stand: null, meldung: 'Die gespeicherten Daten waren beschädigt. Bitte gib alles noch einmal ein, auch schon Getrunkenes.' };
-    let s;
-    try { s = JSON.parse(text); } catch { return kaputt; }
+  const KAPUTT = 'Die gespeicherten Daten waren beschädigt. Bitte gib alles noch einmal ein, auch schon Getrunkenes.';
+  const sauber = (x, max) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+
+  // Ein Abend: liefert { stand, meldung }. Kaputtes wird verworfen, nie stillschweigend.
+  function leseAbend(s) {
+    const kaputt = { stand: null, meldung: KAPUTT };
     if (!s || typeof s !== 'object' || s.v !== 1) return kaputt;
     const p = s.profil, plan = s.plan;
     const gut = p && istZahl(p.alter, 18, 110) && istZahl(p.kg, 35, 250) && R[p.sex] &&
@@ -245,7 +245,7 @@ const Rechner = (() => {
     for (const d of roh) {
       if (!istGetraenk(d) || ids.has(d.id)) continue;
       ids.add(d.id);
-      drinks.push({ id: d.id, art: ARTEN[d.art] ? d.art : 'eigenes', ml: d.ml, vol: d.vol, t: d.t });
+      drinks.push({ id: d.id, art: ARTEN[d.art] ? d.art : 'eigenes', ml: d.ml, vol: d.vol, t: d.t, ...benannt(d) });
     }
     const verlauf = (Array.isArray(s.verlauf) ? s.verlauf : []).filter(e => e && (
       (e.typ === 'neu' && istZahl(e.id, 1, 1e9)) || (e.typ === 'weg' && istGetraenk(e.d)) ||
@@ -259,12 +259,73 @@ const Rechner = (() => {
     };
   }
 
+  const benannt = d => sauber(d.name, 24) && !ARTEN[d.art] ? { name: sauber(d.name, 24) } : {};
+  const neuePerson = id => ({ id, name: '', getraenke: [], stand: null });
+
+  // Alles, was gespeichert ist: { alles: { v, aktiv, personen }, meldung }.
+  // Das alte Format (ein einzelner Abend ohne Person) wird übernommen.
+  function lesen(text) {
+    const leer = meldung => ({ alles: { v: 2, aktiv: 1, personen: [neuePerson(1)] }, meldung });
+    if (text === null || text === undefined) return leer('');
+    let a;
+    try { a = JSON.parse(text); } catch { return leer(KAPUTT); }
+    if (a?.v === 1) {
+      const { stand, meldung } = leseAbend(a);
+      return { alles: { v: 2, aktiv: 1, personen: [{ ...neuePerson(1), stand }] }, meldung };
+    }
+    if (a?.v !== 2 || !Array.isArray(a.personen)) return leer(KAPUTT);
+    const personen = [], ids = new Set(), meldungen = [];
+    for (const p of a.personen) {
+      if (!p || !istZahl(p.id, 1, 1e9) || ids.has(p.id)) { meldungen.push(KAPUTT); continue; }
+      ids.add(p.id);
+      const pers = { ...neuePerson(p.id), name: sauber(p.name, 20) };
+      for (const g of Array.isArray(p.getraenke) ? p.getraenke : []) {
+        if (g && sauber(g.name, 24) && istZahl(g.ml, 1, 2000) && istZahl(g.vol, 0.0001, 96)) pers.getraenke.push({ name: sauber(g.name, 24), ml: g.ml, vol: g.vol });
+      }
+      if (p.stand !== null && p.stand !== undefined) {
+        const r = leseAbend(p.stand);
+        pers.stand = r.stand;
+        if (r.meldung) meldungen.push(pers.name ? `Profil „${pers.name}“: ${r.meldung}` : r.meldung);
+      }
+      personen.push(pers);
+    }
+    if (!personen.length) return leer(KAPUTT);
+    return { alles: { v: 2, aktiv: ids.has(a.aktiv) ? a.aktiv : personen[0].id, personen }, meldung: [...new Set(meldungen)].join(' ') };
+  }
+
+  function pruefeName(name, personen, id) {
+    const n = sauber(name, 20), andere = personen.filter(p => p.id !== id);
+    if (!n && andere.length) return { name: n, fehler: 'Bitte gib einen Namen an, damit ihr euch nicht verwechselt.' };
+    if (n && andere.some(p => p.name.toLowerCase() === n.toLowerCase())) return { name: n, fehler: 'Diesen Namen gibt es schon auf diesem Gerät.' };
+    return { name: n };
+  }
+
+  // Gemerkte Getränke: gleicher Name ersetzt den alten Eintrag, höchstens 12
+  function merkeGetraenk(liste, d) {
+    const n = sauber(d.name, 24);
+    return n ? [...liste.filter(g => g.name.toLowerCase() !== n.toLowerCase()), { name: n, ml: d.ml, vol: d.vol }].slice(-12) : liste;
+  }
+
+  // Zeiten für einen neuen Abend, mit den Uhrzeiten vom letzten Mal als Gewohnheit
+  function vorschlag(jetzt, letzter) {
+    const abend = new Date(jetzt);
+    if (abend.getHours() < 5) abend.setDate(abend.getDate() - 1);
+    const um = (tage, h, min) => new Date(abend.getFullYear(), abend.getMonth(), abend.getDate() + tage, h, min).getTime();
+    const viertel = 15 * 60e3, frueh = Math.ceil((jetzt + H) / viertel) * viertel;
+    const s = letzter ? new Date(letzter.schlaf) : null, t = letzter ? new Date(letzter.training) : null;
+    const schlaf = Math.max(frueh, s ? um(s.getHours() < 12 ? 1 : 0, s.getHours(), s.getMinutes()) : um(0, 23, 30));
+    let training = t ? um(1, t.getHours(), t.getMinutes()) : um(1, 17, 0);
+    if (training <= schlaf) training = um(1, 17, 0);
+    if (training <= schlaf) training = um(2, 17, 0);
+    return { schlaf, training };
+  }
+
   /* ---------- Einträge ändern ---------- */
 
   const merke = (s, e) => { s.verlauf.push(e); if (s.verlauf.length > 200) s.verlauf.shift(); };
   function eintragen(s, d) {
     const id = Math.max(0, ...s.drinks.map(x => x.id), ...s.verlauf.map(e => e.id || e.d.id)) + 1;
-    s.drinks.push({ id, art: d.art, ml: d.ml, vol: d.vol, t: d.t });
+    s.drinks.push({ id, art: d.art, ml: d.ml, vol: d.vol, t: d.t, ...benannt(d) });
     merke(s, { typ: 'neu', id });
     return id;
   }
@@ -291,7 +352,7 @@ const Rechner = (() => {
 
   return { H, R, ARTEN, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
     lage, szenario, kipppunkte, einfluss, limitStatus, zahl, alsLokal, vonLokal, pruefePlan, pruefeGetraenk,
-    pruefeTrinkzeit, lesen, eintragen, entfernen, zeitAendern, zurueck, zf };
+    pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, vorschlag, eintragen, entfernen, zeitAendern, zurueck, zf };
 })();
 
 /* =====================================================================
@@ -305,29 +366,40 @@ if (typeof document !== 'undefined') (() => {
   const FARBE = { gruen: 'Grün', gelb: 'Gelb', rot: 'Rot' };
 
   /* ---------- Speicher ---------- */
-  let speicherOk = true, ladeMeldung = '';
+  // alles = alle Profile. "wer" gilt nur für diesen Tab, damit ein Wechsel in einem
+  // zweiten Tab hier nicht unbemerkt bei der falschen Person einträgt.
+  let speicherOk = true, ladeMeldung = '', alles, wer, stand;
+  const person = () => alles.personen.find(p => p.id === wer);
   function laden() {
     let text = null;
     try { text = window.localStorage.getItem(SCHLUESSEL); } catch { speicherOk = false; }
-    const { stand, meldung } = R.lesen(text);
-    ladeMeldung = meldung;
-    return stand;
+    const r = R.lesen(text);
+    ladeMeldung = r.meldung;
+    return text === null ? null : r.alles;
+  }
+  function nimm(neu) {
+    alles = neu;
+    if (!person()) wer = alles.aktiv;
+    stand = person().stand;
   }
   function sichern() {
-    try { window.localStorage.setItem(SCHLUESSEL, JSON.stringify(stand)); speicherOk = true; }
+    person().stand = stand;
+    alles.aktiv = wer;
+    try { window.localStorage.setItem(SCHLUESSEL, JSON.stringify(alles)); speicherOk = true; }
     catch { speicherOk = false; }
   }
-  let stand = laden();
+  nimm(laden() || R.lesen(null).alles);
   if (speicherOk) {                              // Schreiben kann auch einzeln blockiert sein
     try { localStorage.setItem(SCHLUESSEL + '-test', '1'); localStorage.removeItem(SCHLUESSEL + '-test'); }
     catch { speicherOk = false; }
   }
   // Ein zweiter Tab kann inzwischen etwas eingetragen haben: vor Änderungen neu lesen.
+  // Liefert false, wenn das Profil dort gelöscht wurde.
   function auffrischen() {
-    if (!speicherOk) return;
-    const alt = ladeMeldung;
-    const neu = laden();
-    if (neu) stand = neu; else ladeMeldung = alt;
+    if (!speicherOk) return true;
+    const alt = ladeMeldung, vorher = wer, neu = laden();
+    if (neu) nimm(neu); else ladeMeldung = alt;
+    return wer === vorher;
   }
 
   /* ---------- Hilfen ---------- */
@@ -352,7 +424,7 @@ if (typeof document !== 'undefined') (() => {
   }
   const uhr = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const tagUhr = t => `${new Date(t).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}, ${uhr(t)} Uhr`;
-  const name = d => ARTEN[d.art] ? ARTEN[d.art].name : 'Eigenes';
+  const name = d => ARTEN[d.art] ? ARTEN[d.art].name : d.name || 'Eigenes';
   const menge = d => `${zf(d.ml, 0)} ml, ${d.vol.toLocaleString('de-DE')} %`;
   const marke = (a, kurz) => el('span', { class: 'marke', 'data-ampel': a, text: kurz ? FARBE[a] : `${FARBE[a]}: ${AMPEL[a]}` });
   const aktiv = () => !!(stand && stand.laeuft);
@@ -390,7 +462,7 @@ if (typeof document !== 'undefined') (() => {
       if (b.dataset.ansicht === ansicht) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     geist = null;
-    if (ansicht === 'plan' && (vorher !== 'plan' || !feld)) planFuellen();
+    if (ansicht === 'plan' && (vorher !== 'plan' || !feld || gefuelltFuer !== wer)) planFuellen();
     if (ansicht === 'stress') { $('kurzinfo').hidden = true; stressStart(); }
     $('tafel').scrollTop = 0;
     window.scrollTo(0, 0);
@@ -485,7 +557,7 @@ if (typeof document !== 'undefined') (() => {
         if (v.g > limit + 1e-9) zusatz.push('über deinem Limit');
         if (v.vorAbbau >= 2 - 1e-9) zusatz.push('Vergiftungsgefahr');
         return el('li', {},
-          el('div', { class: 'kopfzeile' }, el('b', { text: k.art === 'eigenes' ? `Eigenes (${menge(k)})` : `+ 1 ${k.name}` }), marke(v.ampel, true)),
+          el('div', { class: 'kopfzeile' }, el('b', { text: k.art === 'eigenes' ? `+ 1 ${name(k)} (${menge(k)})` : `+ 1 ${k.name}` }), marke(v.ampel, true)),
           el('p', { class: 'klein', text: [`Restalkohol ${spanne(v.unten, v.oben)}`, `${zf(v.gkg, 2)} g/kg`, ...zusatz].join(' · ') }));
       }));
     }
@@ -530,18 +602,18 @@ if (typeof document !== 'undefined') (() => {
   }
 
   function aendern(tun, text) {
-    auffrischen();
-    if (!aktiv()) { zeige('plan'); return; }
+    if (!auffrischen() || !aktiv()) { zeige('heute'); return false; }
     tun();
     sichern();
     zeichneListe();
     zeichnen();
     if (text) kurzinfo(text, true);
+    return true;
   }
   function trinken(d) {
-    aendern(() => R.eintragen(stand, d));
+    if (!aendern(() => R.eintragen(stand, d))) return;
     const st = R.limitStatus(R.summe(stand.drinks), stand.limit);
-    const n = name(d);
+    const n = name(d) + (alles.personen.length > 1 && person().name ? ` für ${person().name}` : '');
     kurzinfo({
       ok: `${n} eingetragen. Trink ein Wasser dazu.`,
       nah: `${n} eingetragen. Du bist nah an deinem Limit.`,
@@ -562,7 +634,7 @@ if (typeof document !== 'undefined') (() => {
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) an(); });
     b.addEventListener('blur', aus);
   });
-  const nimmZurueck = () => { aendern(() => R.zurueck(stand)); kurzinfo('Letzte Änderung rückgängig gemacht.', false); };
+  const nimmZurueck = () => { if (aendern(() => R.zurueck(stand))) kurzinfo('Letzte Änderung rückgängig gemacht.', false); };
   $('rueckgaengig').addEventListener('click', nimmZurueck);
   $('kurzinfo').lastElementChild.addEventListener('click', nimmZurueck);
 
@@ -578,8 +650,21 @@ if (typeof document !== 'undefined') (() => {
     $('eigenesform').reset();
     [['g-ml', 'e-ml'], ['g-vol', 'e-vol'], ['g-zeit', 'e-gzeit']].forEach(([a, b]) => fehler(a, b));
     $('g-zeit').value = vorgabeZeit = R.alsLokal(Date.now());
+    zeichneGemerkte();
     $('d-eigenes').showModal();
   });
+  // Gemerkte Getränke dieser Person: ein Tipp trägt sie ein
+  function zeichneGemerkte() {
+    const l = person().getraenke;
+    $('gemerkt').hidden = !l.length;
+    $('gemerkt-liste').replaceChildren(...l.map(g => el('li', { class: 'doppelpille' },
+      el('button', { type: 'button', text: `${g.name}, ${menge(g)}`, klick: () => { $('d-eigenes').close(); trinken({ art: 'eigenes', name: g.name, ml: g.ml, vol: g.vol, t: Date.now() }); } }),
+      el('button', { type: 'button', class: 'weg', text: '×', 'aria-label': `${g.name} nicht mehr merken`, klick: () => {
+        if (auffrischen()) { person().getraenke = person().getraenke.filter(x => x.name !== g.name); sichern(); }
+        zeichneGemerkte();
+        $('g-ml').focus();
+      } }))));
+  }
   $('eigenesform').addEventListener('submit', e => {
     e.preventDefault();
     const d = R.pruefeGetraenk({ ml: $('g-ml').value, vol: $('g-vol').value });
@@ -587,7 +672,9 @@ if (typeof document !== 'undefined') (() => {
     fehler('g-ml', 'e-ml', d.fehler.ml); fehler('g-vol', 'e-vol', d.fehler.vol); fehler('g-zeit', 'e-gzeit', z.fehler);
     if (!d.ok || z.fehler) { $('eigenesform').querySelector('[aria-invalid]').focus(); return; }
     $('d-eigenes').close();
-    trinken({ art: 'eigenes', ml: d.ml, vol: d.vol, t: z.ms });
+    const g = { art: 'eigenes', name: $('g-name').value, ml: d.ml, vol: d.vol, t: z.ms };
+    trinken({ ...g, name: g.name.trim() });
+    if (g.name.trim() && aktiv()) { person().getraenke = R.merkeGetraenk(person().getraenke, g); sichern(); }
   });
 
   // Uhrzeit ändern
@@ -908,25 +995,21 @@ if (typeof document !== 'undefined') (() => {
   }
 
   /* ---------- Plan ---------- */
-  function vorschlagZeiten() {
-    const d = new Date();
-    if (d.getHours() < 5) d.setDate(d.getDate() - 1);
-    const t = new Date(d); t.setDate(t.getDate() + 1); t.setHours(17, 0, 0, 0);
-    d.setHours(23, 30, 0, 0);
-    const viertel = 15 * 60e3;
-    return { schlaf: Math.max(d.getTime(), Math.ceil((Date.now() + H) / viertel) * viertel), training: t.getTime() };
-  }
+  const vorschlagZeiten = () => R.vorschlag(Date.now(), stand?.plan);
   const radio = (n, v) => document.querySelectorAll(`#planform [name=${n}]`).forEach(r => { r.checked = r.value === v; });
+  let gefuelltFuer = 0;
   function planFuellen() {
+    gefuelltFuer = wer;
     const laeuft = aktiv(), p = stand?.profil;
     document.querySelectorAll('#planform .fehler').forEach(e => { e.textContent = ''; });
     document.querySelectorAll('#planform [aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
-    $('plan-titel').textContent = laeuft ? 'Dein Plan' : 'Dein Abend';
+    $('plan-titel').textContent = person().name ? `Hallo ${person().name}` : laeuft ? 'Dein Plan' : 'Dein Abend';
     $('plan-einleitung').textContent = laeuft
       ? 'Hier kannst du Zeiten und Angaben anpassen. Dein Limit kannst du nur senken.'
       : 'Wie wirkt sich Alkohol heute auf deinen Schlaf und dein Training aus? Leg am besten vor dem ersten Getränk ein Limit fest.';
     $('plan-senden').textContent = laeuft ? 'Änderungen speichern' : 'Abend starten';
     const z = laeuft ? stand.plan : vorschlagZeiten();
+    $('f-name').value = person().name;
     $('f-alter').value = p ? p.alter : '';
     $('f-kg').value = p ? String(p.kg).replace('.', ',') : '';
     radio('sex', p ? p.sex : '');
@@ -965,18 +1048,20 @@ if (typeof document !== 'undefined') (() => {
   $('planform').addEventListener('submit', e => {
     e.preventDefault();
     const roh = planRoh();
-    auffrischen();
+    if (!auffrischen()) { zeige('heute'); return; }
     const laeuft = aktiv(), jetzt = Date.now();
-    const r = R.pruefePlan(roh, jetzt, laeuft ? stand.limit : null);
+    const r = R.pruefePlan(roh, jetzt, laeuft ? stand.limit : null), n = R.pruefeName(roh.name, alles.personen, wer);
+    fehler('f-name', 'e-name', n.fehler);
     for (const f of ['alter', 'kg', 'schlaf', 'training', 'limit']) fehler('f-' + f, 'e-' + f, r.fehler[f]);
     fehler(null, 'e-sex', r.fehler.sex);
-    if (!r.ok) {
+    if (!r.ok || n.fehler) {
       const ziel = [...document.querySelectorAll('#planform .fehler')].find(x => x.textContent);
       ziel.closest('.feld, fieldset').scrollIntoView({ block: 'center' });
       ziel.closest('.feld, fieldset').querySelector('input').focus({ preventScroll: true });
       return;
     }
     const w = r.werte;
+    person().name = n.name;
     stand = { v: 1, laeuft: true, profil: { alter: w.alter, kg: w.kg, sex: w.sex },
       plan: { schlaf: w.schlaf, training: w.training, ziel: w.ziel }, limit: w.limit,
       beginn: laeuft ? stand.beginn : jetzt, drinks: laeuft ? stand.drinks : [], verlauf: laeuft ? stand.verlauf : [] };
@@ -994,21 +1079,77 @@ if (typeof document !== 'undefined') (() => {
     $('neuer-abend').hidden = rest;
     $('neuer-abend-text').textContent = rest
       ? 'Rechnerisch kann noch Alkohol vom letzten Mal übrig sein. Darum zählt der alte Abend weiter. Trag oben eine neue Trainingszeit ein.'
-      : 'Die alten Getränke und das alte Limit werden entfernt. Deine Körperangaben bleiben.';
+      : 'Die alten Getränke und das alte Limit werden entfernt. Dein Profil bleibt.';
   }
   $('neuer-abend').addEventListener('click', () => {
+    if (!auffrischen() || !aktiv()) { zeige('heute'); return; }
     stand = { ...stand, laeuft: false, drinks: [], verlauf: [] };
     basisGewaehlt = false;
     sichern();
     zeige('plan');
   });
-  $('alles-loeschen').addEventListener('click', () => $('d-loeschen').showModal());
+  /* ---------- Profile ---------- */
+  function wechsle(id, feld) {
+    wer = id;
+    stand = person().stand;
+    ladeMeldung = ''; basisGewaehlt = false;
+    document.querySelectorAll('#ansicht-stress input').forEach(i => { i.checked = i.defaultChecked; });
+    $('kurzinfo').hidden = true;
+    sichern();
+    if (aktiv()) zeichneListe();
+    zeige('heute', feld);
+  }
+  const titel = p => p.name || 'Ohne Namen';
+  $('profil-knopf').addEventListener('click', () => {
+    if (!auffrischen()) zeige('heute');
+    $('profil-liste').replaceChildren(...alles.personen.map(p => el('li', {},
+      el('button', { type: 'button', class: 'profil', 'aria-current': p.id === wer ? 'true' : null, klick: () => { $('d-profile').close(); if (p.id !== wer) wechsle(p.id); } },
+        el('b', { text: titel(p) }), el('span', { text: [p.id === wer && 'ausgewählt', p.stand?.laeuft && 'Abend läuft'].filter(Boolean).join(', ') })))));
+    $('d-profile').showModal();
+  });
+  $('profil-neu').addEventListener('click', () => {
+    $('d-profile').close();
+    // Ein noch leeres Profil wiederverwenden, statt immer neue anzulegen
+    let p = alles.personen.find(x => !x.name && !x.stand && !x.getraenke.length);
+    if (!p) { p = R.neuePerson(Math.max(...alles.personen.map(x => x.id)) + 1); alles.personen.push(p); }
+    wechsle(p.id, 'f-name');
+  });
+  function zeichneProfil() {
+    $('profil-knopf').textContent = person().name || 'Profil';
+    $('profil-knopf').setAttribute('aria-label', person().name ? `Profil: ${person().name}. Wechseln` : 'Profil wählen');
+    $('profil-loeschen').hidden = alles.personen.length < 2;
+    $('profil-loeschen').textContent = `Profil „${titel(person())}“ löschen`;
+  }
+
+  let loeschZiel = 'alles';
+  function frageLoeschen(ziel) {
+    loeschZiel = ziel;
+    const eins = ziel === 'profil';
+    $('t-loeschen').textContent = eins ? `Profil „${titel(person())}“ löschen?` : 'Alles löschen?';
+    $('loeschen-text').textContent = `${eins ? 'Angaben, Limit und Getränke dieses Profils' : alles.personen.length > 1 ? 'Alle Profile mit ihren Angaben, Limits und Getränken' : 'Angaben, Limit und alle eingetragenen Getränke'} werden aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen. Getrunkener Alkohol zählt danach nicht mehr in der Schätzung mit.`;
+    $('loeschen-ja').textContent = eins ? 'Profil löschen' : 'Alles löschen';
+    $('d-loeschen').showModal();
+  }
+  $('alles-loeschen').addEventListener('click', () => frageLoeschen('alles'));
+  $('profil-loeschen').addEventListener('click', () => frageLoeschen('profil'));
   $('loeschen-ja').addEventListener('click', () => {
-    try { localStorage.removeItem(SCHLUESSEL); } catch { /* blockiert: dann liegt dort auch nichts */ }
-    stand = null; ladeMeldung = ''; basisGewaehlt = false;
     $('d-loeschen').close();
+    if (loeschZiel === 'profil') {
+      if (!auffrischen()) { zeige('heute'); return; }      // schon in einem anderen Tab gelöscht
+      if (alles.personen.length > 1) {
+        alles.personen = alles.personen.filter(p => p.id !== wer);
+        wechsle(alles.personen[0].id);
+        kurzinfo(`Profil gelöscht. Jetzt ausgewählt: ${titel(person())}.`, false);
+        return;
+      }
+    }
+    try { localStorage.removeItem(SCHLUESSEL); } catch { /* blockiert: dann liegt dort auch nichts */ }
+    nimm(R.lesen(null).alles);
+    wer = alles.aktiv; stand = person().stand;
+    ladeMeldung = ''; basisGewaehlt = false;
     document.querySelectorAll('#ansicht-stress input').forEach(i => { i.checked = i.defaultChecked; });
     zeige('plan');
+    planFuellen();
     kurzinfo('Alles gelöscht.', false);
   });
 
@@ -1016,6 +1157,7 @@ if (typeof document !== 'undefined') (() => {
   function zeichnen() {
     const jetzt = Date.now();
     zeichneMeldungen();
+    zeichneProfil();
     if (aktiv()) zeichneHeute();
     else setzeMeldung($('warnungen'), '', () => []);
     if (ansicht === 'stress') zeichneStress(jetzt);
@@ -1033,7 +1175,7 @@ if (typeof document !== 'undefined') (() => {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => zeichneBuehne(Date.now()));
   window.addEventListener('storage', e => {
     if (e.key !== SCHLUESSEL && e.key !== null) return;
-    stand = laden();
+    nimm(laden() || R.lesen(null).alles);
     if (aktiv()) zeichneListe();
     zeige(ansicht);
   });

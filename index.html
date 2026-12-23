@@ -11,7 +11,7 @@
 <title>Trinken und Training – grobe Schätzung</title>
 <meta name="description" content="Schätzt grob, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
 <main id="buehne">
   <header class="kopf">
     <div>
-      <h1>Trinken und Training</h1>
+      <div class="titelzeile"><h1>Trinken und Training</h1><button type="button" id="profil-knopf" class="profil-knopf">Profil</button></div>
       <p>Nur eine grobe Schätzung, keine medizinische Beratung und kein Test der Fahrtüchtigkeit.</p>
     </div>
     <nav class="leiste" aria-label="Bereiche">
@@ -160,6 +160,7 @@
       <p id="plan-einleitung"></p>
       <form id="planform" class="felder" novalidate autocomplete="off">
         <h3 class="abschnitt">Über dich</h3>
+        <div class="feld"><label for="f-name">Name oder Spitzname (freiwillig)</label><input id="f-name" name="name" maxlength="20" autocapitalize="words" spellcheck="false" aria-describedby="e-name"><p class="fehler" id="e-name"></p></div>
         <div class="feldpaar">
           <div class="feld"><label for="f-alter">Alter</label><input id="f-alter" name="alter" inputmode="numeric" aria-describedby="e-alter"><p class="fehler" id="e-alter"></p></div>
           <div class="feld"><label for="f-kg">Gewicht in kg</label><input id="f-kg" name="kg" inputmode="decimal" aria-describedby="e-kg"><p class="fehler" id="e-kg"></p></div>
@@ -215,8 +216,9 @@
         <p>Schlaf: <a href="https://doi.org/10.1016/j.smrv.2024.102030" rel="noopener noreferrer" target="_blank">Gardiner et al., Sleep Medicine Reviews</a>. Muskelaufbau: <a href="https://doi.org/10.1371/journal.pone.0088384" rel="noopener noreferrer" target="_blank">Parr et al. 2014, PLoS ONE</a>.</p>
       </details>
       <details><summary>Deine Daten</summary>
-        <p>Alles, was du eingibst, bleibt in diesem Browser. Kein Konto, kein Tracking. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
+        <p>Alles, was du eingibst, auch Namen und Profile, bleibt in diesem Browser. Kein Konto, kein Tracking. Wer dieses Gerät benutzt, kann die Profile sehen. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
       </details>
+      <button type="button" class="knopf gefahr breit" id="profil-loeschen" hidden></button>
       <button type="button" class="knopf gefahr breit" id="alles-loeschen">Alles löschen</button>
     </section>
   </div>
@@ -246,11 +248,13 @@
 <dialog id="d-eigenes" aria-labelledby="t-eigenes">
   <form id="eigenesform" class="felder" novalidate autocomplete="off">
     <h2 id="t-eigenes" class="wort">Eigenes Getränk</h2>
+    <div id="gemerkt" hidden><p class="rubrik alkohol">Gemerkt, ein Tipp trägt es ein</p><ul id="gemerkt-liste" class="chips"></ul></div>
     <div class="feldpaar">
       <div class="feld"><label for="g-ml">Menge in ml</label><input id="g-ml" inputmode="decimal" aria-describedby="e-ml"><p class="fehler" id="e-ml"></p></div>
       <div class="feld"><label for="g-vol">Alkohol in Vol.-%</label><input id="g-vol" inputmode="decimal" aria-describedby="e-vol"><p class="fehler" id="e-vol"></p></div>
     </div>
     <div class="feld"><label for="g-zeit">Uhrzeit</label><input id="g-zeit" type="datetime-local" aria-describedby="e-gzeit"><p class="fehler" id="e-gzeit"></p></div>
+    <div class="feld"><label for="g-name">Name zum Merken (freiwillig)</label><input id="g-name" maxlength="24" placeholder="zum Beispiel Radler" spellcheck="false" aria-describedby="g-name-hilfe"><p class="klein" id="g-name-hilfe">Mit Namen steht das Getränk beim nächsten Mal hier bereit.</p></div>
     <button type="submit" class="knopf haupt">Eintragen</button>
     <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
   </form>
@@ -271,13 +275,21 @@
   </form>
 </dialog>
 
+<dialog id="d-profile" aria-labelledby="t-profile">
+  <h2 id="t-profile" class="wort">Profile</h2>
+  <p class="klein">Jedes Profil hat eigene Angaben, ein eigenes Limit und einen eigenen Abend. Gespeichert wird nur auf diesem Gerät.</p>
+  <ul id="profil-liste" class="profile"></ul>
+  <button type="button" class="knopf breit" id="profil-neu">Neues Profil</button>
+  <div class="zwei"><button type="button" class="knopf" data-zu>Schließen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+</dialog>
+
 <dialog id="d-loeschen" aria-labelledby="t-loeschen">
   <h2 id="t-loeschen" class="wort">Alles löschen?</h2>
-  <p>Angaben, Limit und alle eingetragenen Getränke werden aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen. Getrunkener Alkohol zählt danach nicht mehr in der Schätzung mit.</p>
+  <p id="loeschen-text"></p>
   <button type="button" class="knopf gefahr breit" id="loeschen-ja">Alles löschen</button>
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=2"></script>
+<script src="script.js?v=3"></script>
 </body>
 </html>
