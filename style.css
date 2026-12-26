@@ -166,6 +166,19 @@ button.pille:active { background: color-mix(in srgb, var(--farbe) 18%, var(--fla
 .getraenke em.marke { display: flex; justify-content: center; }
 .getraenke em.zahl { color: color-mix(in srgb, var(--alkohol) 70%, var(--text)); font-weight: 650; }
 .getraenke em.ohne { font-weight: 400; color: var(--text-leise); }
+.getraenke :is(em.tun, .tat) { font-weight: 600; color: color-mix(in srgb, var(--alkohol) 55%, var(--text)); }
+.getraenke .tat { display: block; margin-top: 4px; font-size: 13.5px; }
+/* Planen: gestrichelt und leer, wie Geplantes auf der Kurve. Eintragen: gefüllt, denn das zählt wirklich. */
+body[data-ansicht="vorher"] .getraenke .pille { border-style: dashed; border-color: color-mix(in srgb, var(--farbe) 60%, var(--rand-stark)); background: transparent; box-shadow: none; }
+body[data-ansicht="vorher"] .getraenke .tat { display: none; }
+body[data-ansicht="abend"] .getraenke .pille { border-color: color-mix(in srgb, var(--farbe) 75%, var(--rand)); background: color-mix(in srgb, var(--farbe) 20%, var(--flaeche)); }
+body[data-ansicht="abend"] .getraenke :is(b, span) { display: inline; }
+body[data-ansicht="abend"] .getraenke b { margin-right: 5px; }
+body[data-ansicht="abend"] .getraenke em { margin-top: 3px; }
+body[data-ansicht] .getraenke .pille:is(:hover, :focus-visible):not(:disabled) { border-color: var(--farbe); background: color-mix(in srgb, var(--farbe) var(--heller, 9%), var(--flaeche)); }
+body[data-ansicht="abend"] .getraenke { --heller: 30%; }
+body[data-ansicht] .getraenke .pille:active:not(:disabled) { background: color-mix(in srgb, var(--farbe) 38%, var(--flaeche)); }
+#geplant .doppelpille:has(.weg) { border-style: dashed; }
 
 /* Ampelwort mit Form, damit es nicht nur an der Farbe hängt */
 .marke { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
@@ -388,7 +401,7 @@ dialog > * + * { margin-top: 14px; }
   .wort { font-size: 27px; }
   .leiste {
     position: fixed; z-index: 5; left: 0; right: 0; bottom: 0;
-    display: grid; grid-template-columns: .85fr .8fr 1.05fr 1fr; gap: 4px;
+    display: grid; grid-template-columns: .9fr 1.1fr .95fr 1fr; gap: 4px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
     background: var(--flaeche); border-top: 1px solid var(--rand);
   }
@@ -404,6 +417,8 @@ dialog > * + * { margin-top: 14px; }
   body[data-ansicht="vorher"] .getraenke b { font-size: 16px; }
   body[data-ansicht="vorher"] .getraenke span, body[data-ansicht="vorher"] .getraenke em { font-size: 12px; }
   .uebernehmen { justify-items: stretch; }
+  /* Wie am Computer: „Plan übernehmen“ steht über der Kurve und ist ohne Scrollen zu sehen */
+  body[data-ansicht="vorher"] :is(.verlauf, .legende, #plan-annahme) { order: 1; }
   #ampelkarte { gap: 5px; }
   body[data-ansicht="morgen"]:has(#morgen-fragen[hidden]) .infotafel { background: none; border: 0; box-shadow: none; }
   /* Am Abend: Knöpfe immer beim Daumen, auch wenn darüber gescrollt wird */
@@ -414,14 +429,18 @@ dialog > * + * { margin-top: 14px; }
   body[data-ansicht="abend"] #ampel-hinweis { display: none; }
   body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 266px + env(safe-area-inset-bottom)); }
 }
+@media (max-width: 350px) {
+  body[data-ansicht="vorher"] .getraenke b { font-size: 14.5px; }
+  body[data-ansicht="vorher"] .getraenke em { font-size: 11.5px; }
+}
 /* Niedrige Bildschirme (iPhone SE, Querformat): flachere Knöpfe, damit Ampel und Limit sichtbar bleiben */
 @media (max-width: 819px) and (max-height: 620px) {
   body[data-ansicht="abend"] .eintragen { padding-block: 6px 8px; }
   body[data-ansicht="abend"] .eintragen-kopf { margin-bottom: 4px; }
   body[data-ansicht="abend"] .getraenke { gap: 6px 8px; }
   body[data-ansicht="abend"] .getraenke .pille { padding: 6px 4px 7px; min-height: 52px; }
-  body[data-ansicht="abend"] .getraenke :is(b, span) { display: inline; }
-  body[data-ansicht="abend"] .getraenke b { margin-right: 5px; font-size: 17px; }
+  body[data-ansicht="abend"] .getraenke b { font-size: 17px; }
+  body[data-ansicht="abend"] .getraenke .tat { display: none; }
   body[data-ansicht="abend"] .getraenke em { margin-top: 1px; }
   body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 186px + env(safe-area-inset-bottom)); }
 }

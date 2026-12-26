@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -33,9 +33,9 @@
       <p>Nur eine grobe Schätzung, keine medizinische Beratung und kein Test der Fahrtüchtigkeit.</p>
     </div>
     <nav class="leiste" aria-label="Bereiche">
-      <button type="button" data-ansicht="vorher">Vorher</button>
-      <button type="button" data-ansicht="abend">Abend</button>
-      <button type="button" data-ansicht="morgen">Morgen danach</button>
+      <button type="button" data-ansicht="vorher">Planen</button>
+      <button type="button" data-ansicht="abend">Eintragen</button>
+      <button type="button" data-ansicht="morgen">Morgen</button>
       <button type="button" class="notfallknopf" data-notfall>Notfall</button>
     </nav>
   </header>
@@ -74,9 +74,9 @@
 
   <div id="uebernehmen" class="uebernehmen" hidden>
     <p class="steht" id="limit-steht" role="status"></p>
-    <button type="button" class="knopf haupt" id="limit-senden">Als Limit übernehmen</button>
+    <button type="button" class="knopf haupt" id="limit-senden">Plan übernehmen</button>
     <button type="button" class="knopf" id="limit-null">Heute kein Alkohol</button>
-    <button type="button" class="knopf" id="zum-abend">Zum Abend</button>
+    <button type="button" class="knopf haupt" id="zum-abend">Zum Eintragen</button>
     <p class="klein" id="limit-info"></p>
   </div>
 
@@ -87,10 +87,10 @@
     </div>
     <p class="klein" id="eintragen-text">Tippe an, was du heute trinken möchtest. Das ist nur dein Plan, eingetragen wird noch nichts.</p>
     <div class="getraenke">
-      <button type="button" class="pille" data-art="bier"><b>Bier</b><span>0,5 l 5 %</span><em></em></button>
-      <button type="button" class="pille" data-art="wein"><b>Wein</b><span>0,2 l 12 %</span><em></em></button>
-      <button type="button" class="pille" data-art="shot"><b>Shot</b><span>4 cl 40 %</span><em></em></button>
-      <button type="button" class="pille" id="eigenes"><b>Eigenes</b><span>ml und %</span><em class="ohne">wählen</em></button>
+      <button type="button" class="pille" data-art="bier"><b>Bier</b><span>0,5 l 5 %</span><strong class="tat">+ getrunken</strong><em></em></button>
+      <button type="button" class="pille" data-art="wein"><b>Wein</b><span>0,2 l 12 %</span><strong class="tat">+ getrunken</strong><em></em></button>
+      <button type="button" class="pille" data-art="shot"><b>Shot</b><span>4 cl 40 %</span><strong class="tat">+ getrunken</strong><em></em></button>
+      <button type="button" class="pille" id="eigenes"><b>Eigenes</b><span>ml und %</span><strong class="tat">+ getrunken</strong><em class="ohne">wählen</em></button>
     </div>
     <ul id="geplant" class="chips" aria-label="Geplant"></ul>
   </section>
@@ -358,6 +358,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=8"></script>
+<script src="script.js?v=9"></script>
 </body>
 </html>

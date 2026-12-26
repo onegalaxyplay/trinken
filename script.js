@@ -694,6 +694,14 @@ if (typeof document !== 'undefined') (() => {
     if (feld) { const f = $(feld); f.scrollIntoView({ block: 'center' }); (f.matches('input') ? f : f.querySelector('[aria-pressed=true]') || f.querySelector('button'))?.focus({ preventScroll: true }); }
   }
   const zeigePassend = feld => zeige(R.phase(stand, Date.now()), feld);
+  // Wechsel über einen Knopf auf der Seite. Dort, wo er stand, liegen danach die Getränke:
+  // Ein versehentlicher Doppeltipp soll kein Getränk eintragen.
+  let gesperrtBis = 0;
+  function zumEintragen() {
+    zeige('abend');
+    gesperrtBis = performance.now() + 500;
+    document.querySelector('nav [aria-current]')?.focus({ preventScroll: true });
+  }
   // Der Abend läuft und es ist schon etwas eingetragen
   const imGang = () => aktiv() && stand.drinks.length > 0;
   const planListe = () => imGang() ? R.ganzerPlan(stand.vorhaben, stand.drinks) : stand.vorhaben;
@@ -757,6 +765,14 @@ if (typeof document !== 'undefined') (() => {
     else urteil(null, '', 'Deine Trainingszeit ist vorbei', 'Dieser Abend ist abgeschlossen. Beim Neuplanen werden seine Getränke und das alte Limit entfernt.', 'Neuen Abend planen', neuerAbend);
   }
 
+  // Unterste Zeile eines Getränke-Knopfs, solange dort keine Ampel steht
+  function knopfText(art, klasse, text) {
+    const em = document.querySelector(art === 'eigenes' ? '#eigenes em' : `[data-art=${art}] em`);
+    em.className = klasse;
+    delete em.dataset.ampel;
+    em.textContent = text;
+  }
+
   let planAlsLimit = false;                       // „Limit festlegen“ kann den Plan direkt übernehmen
   function zeichneAbend() {
     const jetzt = Date.now(), { drinks, profil: p, plan, limit } = stand;
@@ -787,6 +803,7 @@ if (typeof document !== 'undefined') (() => {
       if (vorbei) delete em.dataset.ampel; else em.dataset.ampel = v.ampel;
       em.textContent = vorbei ? '' : limit !== null && v.g > limit + 1e-9 ? 'über Limit' : `danach ${FARBE[v.ampel]}`;
     }
+    knopfText('eigenes', 'ohne', 'wählen');
     // Limit. Bewusst ohne „noch so viel“: Das soll nicht zum Auffüllen einladen.
     $('limit-text').textContent = limit === null ? '' : limitName();
     const balken = $('limit-balken');
@@ -795,7 +812,7 @@ if (typeof document !== 'undefined') (() => {
     balken.dataset.stufe = status;
     $('limit-hinweis').textContent = {
       ohne: geplant ? `Geplant: ${geplant}. Noch kein Limit.` : 'Du hast kein Limit festgelegt.',
-      ok: limit === 0 ? 'Dein Plan: kein Alkohol.' : 'Du bist unter deinem Limit.',
+      ok: limit === 0 ? 'Dein Plan: kein Alkohol.' : drinks.length ? 'Du bist unter deinem Limit.' : 'Dein Limit für heute steht.',
       nah: 'Du bist nah an deinem Limit. Guter Moment für ein Wasser.',
       erreicht: 'Dein Limit ist erreicht. Steig jetzt auf Wasser um.',
       ueber: 'Du bist über deinem Limit. Hör für heute auf und steig auf Wasser um.',
@@ -889,6 +906,7 @@ if (typeof document !== 'undefined') (() => {
   }
   document.querySelectorAll('[data-art]').forEach(b => b.addEventListener('click', () => {
     const a = ARTEN[b.dataset.art];
+    if (performance.now() < gesperrtBis) return;
     if (ansicht === 'vorher') planen({ art: b.dataset.art, ml: a.ml, vol: a.vol });
     else trinken({ art: b.dataset.art, ml: a.ml, vol: a.vol, t: Date.now() });
   }));
@@ -925,6 +943,7 @@ if (typeof document !== 'undefined') (() => {
   // Eigenes Getränk. Unveränderte Uhrzeit heißt "jetzt" beim Eintragen.
   let vorgabeZeit = '';
   $('eigenes').addEventListener('click', () => {
+    if (performance.now() < gesperrtBis) return;
     $('eigenesform').reset();
     [['g-ml', 'e-ml'], ['g-vol', 'e-vol'], ['g-zeit', 'e-gzeit']].forEach(([a, b]) => fehler(a, b));
     $('g-zeit').value = vorgabeZeit = R.alsLokal(Date.now());
@@ -1230,21 +1249,23 @@ if (typeof document !== 'undefined') (() => {
     ($('geplant').querySelector('button') || document.querySelector('[data-art=bier]')).focus({ preventScroll: true });
   }
   function setzeLimit(g, text) {
-    if (!auffrischen() || !stand) { zeigePassend(); return; }
+    if (!auffrischen() || !stand) { zeigePassend(); return false; }
     const f = R.pruefeLimit(g, stand.profil, aktiv() ? stand.limit : null);
-    if (f) { kurzinfo(f, false); return; }
+    if (f) { kurzinfo(f, false); return false; }
     stand.limit = g;
     stand.limitText = text;
     sichern();
     zeichnen();
+    return true;
   }
-  $('limit-senden').addEventListener('click', () => setzeLimit(R.summe(planListe()), R.beschreibe(planListe())));
+  // Ein Knopf für beides: Der Plan wird zum Limit, danach geht es beim Eintragen weiter
+  $('limit-senden').addEventListener('click', () => { if (setzeLimit(R.summe(planListe()), R.beschreibe(planListe()))) zumEintragen(); });
   $('limit-null').addEventListener('click', () => { stand.vorhaben = []; setzeLimit(0, ''); });
-  $('zum-abend').addEventListener('click', () => zeige('abend'));
+  $('zum-abend').addEventListener('click', zumEintragen);
   $('limit-setzen').addEventListener('click', () => {
     if (planAlsLimit) { setzeLimit(R.summe(stand.vorhaben), R.beschreibe(stand.vorhaben)); return; }
     zeige('vorher');
-    if (!stand.vorhaben.length && !imGang()) kurzinfo('Tippe an, was du heute trinken möchtest, und übernimm es als Limit.', false);
+    if (!stand.vorhaben.length && !imGang()) kurzinfo('Tippe an, was du heute trinken möchtest, dann auf „Plan übernehmen“.', false);
   });
 
   function zeichneVorhaben(jetzt) {
@@ -1252,11 +1273,9 @@ if (typeof document !== 'undefined') (() => {
     const viel = R.promille(g, v.p) >= 2 - 1e-9;
 
     // Getränke-Knöpfe und Liste
-    for (const [art] of Object.entries(ARTEN)) {
-      const n = liste.filter(d => d.art === art).length, em = document.querySelector(`[data-art=${art}] em`);
-      em.className = n ? 'zahl' : 'ohne';
-      delete em.dataset.ampel;
-      em.textContent = !n ? 'antippen' : imGang() && !v.rest.some(d => d.art === art) ? `schon ${n}` : `${n} geplant`;
+    for (const art of [...Object.keys(ARTEN), 'eigenes']) {
+      const n = liste.filter(d => d.art === art).length;
+      knopfText(art, n ? 'zahl' : 'tun', !n ? '+ planen' : imGang() && !v.rest.some(d => d.art === art) ? `schon ${n}` : `${n} geplant`);
     }
     document.querySelectorAll('.getraenke .pille').forEach(b => { b.disabled = viel || liste.length >= 30; });
     setzeMeldung($('geplant'), JSON.stringify([liste, v.rest.length]), () => R.gruppiere(liste).map(x => el('li', { class: 'doppelpille' },
@@ -1267,7 +1286,7 @@ if (typeof document !== 'undefined') (() => {
     const teile = [o.mehr && `${o.mehr} ${ARTEN[o.sorte].name} mehr`, o.spaeter && `${o.spaeter} h später`, o.frueher && `Training ${o.frueher} h früher`, o.langsam && 'langsamer Abbau', o.kurz && 'unter 6 h Schlaf'].filter(Boolean);
     if (v.plan.training <= jetzt) urteil(null, '', 'Zeit vorbei', 'Deine Trainingszeit ist vorbei. Wähle unten eine neue.');
     else if (!k.drinks.length) $('ampelkarte').hidden = true;
-    else urteil(k.ampel, teile.length ? `Was wäre, wenn: ${teile.join(', ')}` : v.ist ? 'Bisher eingetragen' : 'Wenn es so läuft', '',
+    else urteil(k.ampel, teile.length ? `Was wäre, wenn: ${teile.join(', ')}` : `${v.ist ? 'Bisher eingetragen' : 'Wenn es so läuft'}, Training ${tagUhr(v.plan.training)}`, '',
       grundText(k, v.plan.ziel, !teile.length) + (teile.length ? ` Schlaf: ${schlafText(k)}.` : ''));
     const gefahr = k.drinks.length && k.vorAbbau >= 2 - 1e-9;
     setzeMeldung($('plan-warnung'), gefahr ? 'ja' : '', () => gefahr ? [warnung('Damit wären rechnerisch 2 ‰ oder mehr möglich: Gefahr einer Alkoholvergiftung. Gefährlich kann es auch darunter werden. Plane weniger.', true, true)] : []);
@@ -1278,15 +1297,18 @@ if (typeof document !== 'undefined') (() => {
     const zuHoch = aktiv() && steht && g > stand.limit + 1e-9;
     $('limit-steht').hidden = !steht;
     $('limit-steht').textContent = steht ? (stand.limit === 0 ? 'Dein Plan steht: kein Alkohol.' : `Dein Limit steht: ${limitName()}.`) : '';
-    $('limit-senden').hidden = !liste.length || gleich || (zuHoch && !v.rest.length);
-    $('limit-senden').disabled = viel || zuHoch;
-    $('limit-senden').textContent = !steht ? imGang() ? `Als Limit übernehmen: ${R.beschreibe(liste).replace(/ × /g, '\u00a0×\u00a0')}` : 'Als Limit übernehmen' : aktiv() ? 'Limit darauf senken' : 'Als neues Limit übernehmen';
+    // Immer nur ein Hauptknopf: übernehmen, solange es etwas zu übernehmen gibt, sonst weiter zum Eintragen
+    const offen = liste.length > 0 && !gleich && !zuHoch;
+    $('limit-senden').hidden = !offen;
+    $('limit-senden').disabled = viel;
+    $('limit-senden').textContent = steht && aktiv() ? 'Limit darauf senken' : imGang() && !v.rest.length ? `Als Limit übernehmen: ${R.beschreibe(liste).replace(/ × /g, '\u00a0×\u00a0')}` : 'Plan übernehmen';
     $('limit-null').hidden = liste.length > 0 || stand.limit === 0 || aktiv();
-    $('zum-abend').hidden = !steht;
-    $('limit-info').hidden = !steht && !liste.length;
+    $('zum-abend').hidden = !steht || offen || (stand.limit === 0 && !aktiv());
+    $('limit-info').hidden = offen ? viel : !steht || stand.limit === 0;
     $('limit-info').textContent = zuHoch && v.rest.length ? 'Der Abend läuft schon. Dein Limit kannst du nur noch senken.'
-      : aktiv() ? 'Dein Limit ist deine Entscheidung, keine sichere Menge. Du kannst es jetzt nur noch senken.'
-        : 'Dein Limit ist deine Entscheidung, keine sichere Menge. Ab dem ersten eingetragenen Getränk kannst du es nur noch senken.';
+      : steht && aktiv() ? 'Dein Limit ist deine Entscheidung, keine sichere Menge. Du kannst es jetzt nur noch senken.'
+        : offen ? `Das wird dein Limit, keine sichere Menge. ${imGang() ? 'Danach' : 'Nach dem ersten Getränk'} kannst du es nur noch senken.`
+          : 'Dein Limit ist deine Entscheidung, keine sichere Menge. Ab dem ersten eingetragenen Getränk kannst du es nur noch senken.';
     if ($('wenn').open) zeichneWenn(v, teile);
   }
 
@@ -1459,12 +1481,12 @@ if (typeof document !== 'undefined') (() => {
     $('wann').hidden = $('wenn').hidden = $('eintragen').hidden = $('uebernehmen').hidden = !planbar;
     if (!stand) $('ampelkarte').hidden = true;
     setzeText('t-eintragen', imGang() ? 'Dein Plan für heute' : `Was hast du vor${person().name ? `, ${person().name}` : ''}?`);
-    setzeText('eintragen-text', imGang() ? 'Schon Eingetragenes zählt mit. Hier änderst du nur den Plan. Was du trinkst, trägst du unter „Abend“ ein.' : 'Tippe an, was du heute trinken möchtest. Das ist nur dein Plan, eingetragen wird noch nichts.');
+    setzeText('eintragen-text', imGang() ? 'Schon Eingetragenes zählt mit. Hier änderst du nur den Plan. Was du trinkst, trägst du unter „Eintragen“ ein.' : 'Tippe an, was du heute trinken möchtest. Das ist nur dein Plan, eingetragen wird noch nichts.');
     if (planbar) { zeichneZeiten(); zeichneVorhaben(Date.now()); }
     if (!planbar) $('plan-annahme').hidden = true;
     if (!fertig) return;
     $('plan-warnung').replaceChildren(); delete $('plan-warnung').dataset.stand;
-    if (R.wert(stand.drinks, Date.now(), R.LANGSAM, stand.profil) > 0) urteil(null, '', 'Der letzte Abend zählt noch', 'Rechnerisch kann noch Restalkohol da sein. Danach kannst du hier den nächsten Abend planen.', 'Zum Morgen danach', () => zeige('morgen'));
+    if (R.wert(stand.drinks, Date.now(), R.LANGSAM, stand.profil) > 0) urteil(null, '', 'Der letzte Abend zählt noch', 'Rechnerisch kann noch Restalkohol da sein. Danach kannst du hier den nächsten Abend planen.', 'Zu „Morgen“', () => zeige('morgen'));
     else urteil(null, '', 'Der letzte Abend ist vorbei', 'Beim Neuplanen werden seine Getränke und das alte Limit entfernt. Dein Profil bleibt.', 'Neuen Abend planen', neuerAbend);
   }
   function neuerAbend() {
@@ -1496,11 +1518,11 @@ if (typeof document !== 'undefined') (() => {
     const zuFrueh = R.zuFrueh(stand, jetzt);
     $('morgen-fragen').hidden = zuFrueh;
     if (zuFrueh && !stand.laeuft && stand.limit === null && !stand.vorhaben.length) {
-      urteil(null, '', 'Hier geht es morgen weiter', 'Wenn du heute etwas trinkst, trag es unter „Abend“ ein. Morgen siehst du hier, wie es mit dem Training aussieht.', 'Zum Abend', () => zeige('abend'));
+      urteil(null, '', 'Hier geht es morgen weiter', 'Wenn du heute etwas trinkst, trag es unter „Eintragen“ ein. Morgen siehst du hier, wie es mit dem Training aussieht.', 'Zum Eintragen', zumEintragen);
       return;
     }
     if (zuFrueh) {
-      urteil(null, '', stand.laeuft ? 'Der Abend läuft noch' : 'Dein Plan für heute steht', 'Hier trägst du morgen nach, was gefehlt hat, und siehst dann, wie es mit dem Training aussieht.', stand.laeuft ? 'Zum Abend' : 'Zum Plan', () => zeige(stand.laeuft ? 'abend' : 'vorher'));
+      urteil(null, '', stand.laeuft ? 'Der Abend läuft noch' : 'Dein Plan für heute steht', 'Hier trägst du morgen nach, was gefehlt hat, und siehst dann, wie es mit dem Training aussieht.', stand.laeuft ? 'Zum Eintragen' : 'Zum Plan', stand.laeuft ? zumEintragen : () => zeige('vorher'));
       return;
     }
 
