@@ -239,6 +239,20 @@ body[data-ansicht] .getraenke .pille:active:not(:disabled) { background: color-m
 .reihen { list-style: none; padding: 0; }
 .reihen li { padding: 8px 0; border-bottom: 1px solid var(--rand); }
 .reihen li:last-child { border: 0; }
+.erfahrung { padding: 9px 14px; border-left: 3px solid var(--farbe); border-radius: 4px 12px 12px 4px; background: color-mix(in srgb, var(--farbe) 11%, var(--flaeche)); font-size: 15px; }
+/* Rückblick */
+.nachfrage { margin-bottom: 26px; padding: 14px 16px 12px; border: 1px solid var(--rand-stark); border-radius: 20px; }
+.nachfrage legend { float: left; width: 100%; }
+.nachfrage legend + * { clear: both; }
+.nachfrage .knopf.leise { margin-top: 2px; border: 0; background: none; padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 350px) { .nachfrage .drei { grid-template-columns: 1fr; } #d-abend .wahl span { padding-inline: 4px; font-size: 14px; } }
+#ansicht-morgen:has(#morgen-fragen:not([hidden])) + #rueckblick { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--rand); }
+#t-rueckblick { outline: none; font-size: 20px; }
+.teile { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.abende li { padding: 0; }
+.abendzeile { display: grid; gap: 2px; width: 100%; min-height: 56px; align-content: center; padding: 9px 0; border: 0; background: none; text-align: left; }
+button.abendzeile:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.abendzeile .kopfzeile span { text-align: right; }
 .punkte { padding-left: 1.15em; display: grid; gap: 7px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
 .chips button { --farbe: var(--alkohol); min-height: 44px; padding: 6px 14px; font-size: 15px; box-shadow: none; font-variant-numeric: tabular-nums; }
@@ -429,7 +443,6 @@ dialog > * + * { margin-top: 14px; }
   /* Wie am Computer: „Plan übernehmen“ steht über der Kurve und ist ohne Scrollen zu sehen */
   body[data-ansicht="vorher"] :is(.verlauf, .legende, #plan-annahme) { order: 1; }
   #ampelkarte { gap: 5px; }
-  body[data-ansicht="morgen"]:has(#morgen-fragen[hidden]) .infotafel { background: none; border: 0; box-shadow: none; }
   /* Am Abend: Knöpfe immer beim Daumen, auch wenn darüber gescrollt wird */
   body[data-ansicht="abend"] #buehne { min-height: calc(100dvh - var(--leiste) - env(safe-area-inset-bottom)); padding-bottom: 0; }
   body[data-ansicht="abend"] .verlauf { flex: 1 0 250px; max-height: 330px; }

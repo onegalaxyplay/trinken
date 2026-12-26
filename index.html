@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -47,6 +47,7 @@
     <p class="rubrik" id="ampel-wann"></p>
     <h2 class="wort" id="ampel-titel" aria-live="polite"></h2>
     <p class="grund" id="ampel-grund"></p>
+    <p class="erfahrung" id="ampel-erfahrung" hidden></p>
     <p class="klein" id="ampel-hinweis">Die Ampel ist eine Faustregel. Grün heißt nicht unbedenklich.</p>
     <button type="button" class="knopf" id="urteil-knopf" hidden></button>
   </div>
@@ -102,6 +103,16 @@
 
 <aside class="infotafel" aria-label="Infotafel">
   <div class="tafel-inhalt" id="tafel">
+
+    <!-- Nach dem Training: eine Frage für den Rückblick, unter „Planen“ und „Morgen“ -->
+    <fieldset id="training-frage" class="nachfrage" hidden><legend class="frage" id="tf-titel"></legend>
+      <div class="drei">
+        <button type="button" class="knopf" data-training="geplant">wie geplant</button>
+        <button type="button" class="knopf" data-training="leichter">leichter</button>
+        <button type="button" class="knopf" data-training="aus">ausgefallen</button>
+      </div>
+      <button type="button" class="knopf leise" data-training="egal">Überspringen</button>
+    </fieldset>
 
     <!-- ===== Abend ===== -->
     <section id="ansicht-abend" hidden>
@@ -182,6 +193,20 @@
       </div>
     </section>
 
+    <!-- ===== Rückblick, unter „Morgen“ ===== -->
+    <section id="rueckblick" aria-labelledby="t-rueckblick" hidden>
+      <h2 class="frage" id="t-rueckblick" tabindex="-1">Dein Rückblick</h2>
+      <p id="r-leer">Hier sammeln sich deine Abende: was du getrunken hast, wie du geschlafen hast und wie es dir danach ging. Gespeichert wird nur auf diesem Gerät.</p>
+      <p id="r-satz" class="erklaerung"></p>
+      <ul id="r-gruppen" class="reihen"></ul>
+      <h3 class="abschnitt" id="r-kopf">Deine Abende</h3>
+      <p class="klein" id="r-tippen">Tippe einen früheren Abend an, um ihn zu ändern oder zu löschen.</p>
+      <ul id="r-liste" class="reihen abende"></ul>
+      <button type="button" class="knopf breit" id="r-mehr"></button>
+      <p class="klein" id="r-hinweis">Das sind nur deine eigenen Angaben, keine Messung. Wenige Abende sagen noch wenig. Ging es einmal gut, heißt das nicht, dass die Menge unbedenklich ist.</p>
+      <button type="button" class="knopf gefahr breit" id="rueckblick-loeschen">Rückblick löschen</button>
+    </section>
+
     <!-- ===== Vorher ===== -->
     <section id="ansicht-vorher" hidden>
       <div id="plan-kopf" class="urteil"><h2 class="wort" id="plan-titel"></h2>
@@ -246,6 +271,8 @@
       </div>
       </details>
 
+      <button type="button" class="knopf breit" id="zum-rueckblick" hidden></button>
+
       <details id="angaben"><summary>Deine Angaben</summary>
         <form id="profilform" class="felder" novalidate autocomplete="off">
           <div class="feldpaar">
@@ -279,7 +306,7 @@
         <p>Schlaf: <a href="https://doi.org/10.1016/j.smrv.2024.102030" rel="noopener noreferrer" target="_blank">Gardiner et al., Sleep Medicine Reviews</a>. Muskelaufbau: <a href="https://doi.org/10.1371/journal.pone.0088384" rel="noopener noreferrer" target="_blank">Parr et al. 2014, PLoS ONE</a>.</p>
       </details>
       <details><summary>Deine Daten</summary>
-        <p>Alles, was du eingibst, auch Namen und Profile, bleibt in diesem Browser. Kein Konto, kein Tracking. Wer dieses Gerät benutzt, kann die Profile sehen. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
+        <p>Alles, was du eingibst, auch Namen, Profile und dein Rückblick, bleibt in diesem Browser. Kein Konto, kein Tracking. Deine Abende werden für den Rückblick aufgehoben, bis du sie löschst. Wenn du die Browserdaten löschst, sind sie weg. Wer dieses Gerät benutzt, kann die Profile sehen. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
       </details>
       <button type="button" class="knopf gefahr breit" id="profil-loeschen" hidden></button>
       <button type="button" class="knopf gefahr breit" id="alles-loeschen">Alles löschen</button>
@@ -349,10 +376,28 @@
 
 <dialog id="d-profile" aria-labelledby="t-profile">
   <h2 id="t-profile" class="wort">Profile</h2>
-  <p class="klein">Jedes Profil hat eigene Angaben, ein eigenes Limit und einen eigenen Abend. Gespeichert wird nur auf diesem Gerät.</p>
+  <p class="klein">Jedes Profil hat eigene Angaben, ein eigenes Limit, einen eigenen Abend und einen eigenen Rückblick. Gespeichert wird nur auf diesem Gerät.</p>
   <ul id="profil-liste" class="profile"></ul>
   <button type="button" class="knopf breit" id="profil-neu">Neues Profil</button>
   <div class="zwei"><button type="button" class="knopf" data-zu>Schließen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+</dialog>
+
+<dialog id="d-abend" aria-labelledby="t-abend">
+  <div class="felder">
+    <div><p class="rubrik alkohol" id="a-text"></p><h2 class="wort" id="t-abend"></h2></div>
+    <fieldset><legend>Wie ging es dir am nächsten Tag?</legend><div class="wahl">
+      <label><input type="radio" name="a-befinden" value="gut"><span>gut</span></label>
+      <label><input type="radio" name="a-befinden" value="matt"><span>matt</span></label>
+      <label><input type="radio" name="a-befinden" value="uebel"><span>übel</span></label>
+    </div></fieldset>
+    <fieldset><legend>Wie lief das Training?</legend><div class="wahl">
+      <label><input type="radio" name="a-training" value="geplant"><span>wie geplant</span></label>
+      <label><input type="radio" name="a-training" value="leichter"><span>leichter</span></label>
+      <label><input type="radio" name="a-training" value="aus"><span>ausgefallen</span></label>
+    </div></fieldset>
+    <button type="button" class="knopf gefahr" id="a-loeschen">Abend löschen</button>
+    <div class="zwei"><button type="button" class="knopf" data-zu>Fertig</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+  </div>
 </dialog>
 
 <dialog id="d-loeschen" aria-labelledby="t-loeschen">
@@ -362,6 +407,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=10"></script>
+<script src="script.js?v=11"></script>
 </body>
 </html>
