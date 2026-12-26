@@ -189,5 +189,21 @@ const ei = R.einfluss(zwei, m75, pl, { sorte: 'bier', mehr: 1, spaeter: 3, frueh
 pruefe('Größter Einfluss: 1 Bier (3,9 h) vor 3 h später', ei.liste[0].faktor === 'mehr' && nah(ei.liste[0].h, 3.92) && nah(ei.liste[1].h, 3), ei.liste.map(x => `${x.faktor} ${x.h.toFixed(1)} h`).join(', '));
 pruefe('Ohne Alkohol kein Einfluss durch Zeit', R.einfluss([], m75, pl, { spaeter: 2, frueher: 2 }, T0).liste.every(x => x.h === 0));
 
+aus('--- Nachbesserungen');
+const spaet = abend({ plan: { schlaf: D(15, 23, 30), training: D(16, 17), ziel: 'normal' }, vorhaben: [{ art: 'bier', ml: 500, vol: 5 }] });
+pruefe('Wer länger aufbleibt, behält seine Planung, am nächsten Tag ist sie weg', R.aktuell(spaet, D(15, 23, 40)).vorhaben.length === 1 && R.aktuell(spaet, D(16, 14)).vorhaben.length === 0);
+const fest = abend({ laeuft: true, plan: { schlaf: D(15, 23, 30), training: D(16, 17), ziel: 'best' }, drinks: viele(12, 500, 5, D(15, 22)), morgen: { nichts: false, schlaf: D(16, 0), auf: D(16, 8), befinden: 'gut' } });
+const zweiter = R.weiter(fest, D(16, 18));
+pruefe('Zweiter Abend mit Restalkohol: Zeiten rücken weiter, alte Getränke zählen mit', zweiter.plan.schlaf === D(16, 23, 30) && zweiter.plan.training === D(17, 17) && zweiter.plan.ziel === 'best' && zweiter.drinks.length === 12 && zweiter.morgen === null && R.phase(zweiter, D(16, 19)) === 'abend');
+pruefe('Getränk vor dem Training oder nachgetragen von gestern ändert keine Zeiten', R.weiter(fest, D(16, 14)) === fest && R.weiter(fest, D(16, 1)) === fest);
+const verl = { ...fest, plan: { ...fest.plan, training: D(17, 10) } };
+pruefe('Schon verschobenes Training bleibt beim zweiten Abend stehen', (n => n.plan.training === D(17, 10) && n.plan.schlaf === D(16, 23, 30))(R.weiter(verl, D(16, 18))));
+pruefe('Frühschoppen: 11 bis 18 Uhr zählt zum Vortag', (r => r.ok && r.zeiten[0] === D(15, 11) && r.zeiten[3] === D(15, 18))(nt('4', '11:00', '18:00')) && (r => r.ok && r.zeiten[0] === D(15, 11) && r.zeiten[1] === D(15, 18))(nt('2', '11:00', '18:00', D(16, 13))) && (r => r.ok && r.zeiten[1] === D(15, 11, 30))(nt('2', '10:00', '11:30')));
+pruefe('Bis in den Morgen gefeiert bleibt derselbe Morgen', (r => r.ok && r.zeiten[0] === D(15, 23) && r.zeiten[1] === D(16, 6))(nt('2', '23:00', '06:00')));
+const imS = [{ id: 1, art: 'bier', ml: 500, vol: 5, t: D(16, 1) }];
+pruefe('Getränk mitten im Schlaf wird bemerkt', !!R.pruefeSchlaf({ ein: '23:30', auf: '08:00' }, D(15, 23, 30), D(16, 9), imS).fehler.ein && R.pruefeSchlaf({ ein: '01:00', auf: '08:00' }, D(15, 23, 30), D(16, 9), imS).ok);
+pruefe('Widerspruch nach dem Übernehmen führt zur Nachfrage', mo('gut', imS, { schlaf: D(15, 23, 30), auf: D(16, 8) }).offen === 'schlaf');
+pruefe('Vorbei ist vorbei: keine Fragen mehr nach der Trainingszeit', R.empfehlung(abend({ laeuft: true, plan: { schlaf: D(15, 23, 30), training: D(16, 8), ziel: 'normal' } }), D(16, 9)).offen === 'training');
+
 aus(`\n${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) throw new Error('Tests fehlgeschlagen');
