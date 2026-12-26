@@ -205,5 +205,19 @@ pruefe('Getränk mitten im Schlaf wird bemerkt', !!R.pruefeSchlaf({ ein: '23:30'
 pruefe('Widerspruch nach dem Übernehmen führt zur Nachfrage', mo('gut', imS, { schlaf: D(15, 23, 30), auf: D(16, 8) }).offen === 'schlaf');
 pruefe('Vorbei ist vorbei: keine Fragen mehr nach der Trainingszeit', R.empfehlung(abend({ laeuft: true, plan: { schlaf: D(15, 23, 30), training: D(16, 8), ziel: 'normal' } }), D(16, 9)).offen === 'training');
 
+aus('--- Wechsel zwischen den Ansichten');
+const SH = { art: 'shot', ml: 40, vol: 40 }, um = (d, i) => ({ ...d, id: i + 1, t: D(15, 19 + i) }), kurz = l => l.map(d => d.art[0]).join('');
+const getr = [B, B, B, B].map(um);
+pruefe('Getrunkenes erledigt den gleichen Teil des Plans', kurz(R.nochGeplant([B, B, W], [um(B, 0)])) === 'bw' && R.nochGeplant([B, B], getr).length === 0);
+pruefe('Ungeplantes tritt an die Stelle eines geplanten Getränks', kurz(R.nochGeplant([B, B, B, B], [W, W].map(um))) === 'bb' && R.nochGeplant([B], [SH, SH, SH].map(um)).length === 0);
+pruefe('Der Plan ist nie kleiner als das Getrunkene', nah(R.summe(R.ganzerPlan([B], getr)), 80, 1e-9) && nah(R.summe(R.ganzerPlan([], getr)), 80, 1e-9));
+pruefe('4 Bier getrunken, 1 weiteres geplant: Ampel bleibt Rot', R.lage([...getr, ...R.planGetraenke(R.nochGeplant([...R.ganzerPlan([], getr), B], getr), abend().plan, D(15, 22), D(15, 22))], na.profil, abend().plan).ampel === 'rot' && R.nochGeplant([...R.ganzerPlan([], getr), B], getr).length === 1);
+pruefe('Vorher und Getrunkenes bleiben unverändert', (v => { R.ganzerPlan(v, getr); R.nochGeplant(v, getr); return v.length === 2; })([B, W]));
+pruefe('Plan enthält keine Uhrzeiten, behält aber Namen', JSON.stringify(R.ganzerPlan([], [{ id: 1, art: 'eigenes', name: 'Radler', ml: 500, vol: 2.5, t: T0 }])) === '[{"art":"eigenes","ml":500,"vol":2.5,"name":"Radler"}]');
+pruefe('Plan ohne Limit: Morgen danach fragt nicht nach gestern', R.zuFrueh(abend({ vorhaben: [B] }), D(15, 19)) && R.zuFrueh(abend({ limit: 40 }), D(15, 19)) && R.zuFrueh(abend({ laeuft: true }), D(15, 19)));
+pruefe('Abends ohne Plan und Training erst morgen: auch noch zu früh', R.zuFrueh(abend(), D(15, 19)));
+pruefe('Am Morgen und vor dem Training wird gefragt', !R.zuFrueh(abend(), D(15, 9)) && !R.zuFrueh(abend(), D(15, 15)));
+pruefe('Nach der Schlafenszeit wird gefragt', !R.zuFrueh(abend({ laeuft: true, drinks: getr }), D(16, 8)));
+
 aus(`\n${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) throw new Error('Tests fehlgeschlagen');

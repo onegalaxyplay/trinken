@@ -364,6 +364,21 @@ const Rechner = (() => {
     return verteile(vorhaben.length, von, bis).map((t, i) => ({ ...vorhaben[i], id: i + 1, t }));
   }
 
+  // Läuft der Abend, gehört schon Getrunkenes zum Plan: Übrig bleibt, was darüber hinaus geplant ist.
+  // Ein Getränk, das so nicht geplant war, tritt an die Stelle eines geplanten.
+  const gleich = (a, b) => a.art === b.art && a.ml === b.ml && a.vol === b.vol && (a.name || '') === (b.name || '');
+  function nochGeplant(vorhaben, drinks) {
+    const rest = [...vorhaben];
+    let andere = 0;
+    for (const d of drinks) {
+      const i = rest.findIndex(x => gleich(x, d));
+      if (i >= 0) rest.splice(i, 1); else andere++;
+    }
+    return rest.slice(0, Math.max(0, rest.length - andere));
+  }
+  // Der ganze Abend als Plan: nie weniger, als schon getrunken ist
+  const ganzerPlan = (vorhaben, drinks) => [...drinks.map(({ art, ml, vol, name }) => ({ art, ml, vol, ...(name ? { name } : {}) })), ...nochGeplant(vorhaben, drinks)];
+
   const nenne = d => ARTEN[d.art] ? ARTEN[d.art].name : d.name || `${zf(d.ml, 0)} ml mit ${d.vol.toLocaleString('de-DE')} %`;
   // Gleiche Getränke zusammenfassen: [{ d, n, name }]
   function gruppiere(liste) {
@@ -435,6 +450,14 @@ const Rechner = (() => {
     const schlaf = am(s.plan.schlaf, 0) <= jetzt ? am(s.plan.schlaf, 0) : am(s.plan.schlaf, -1);
     const training = am(s.plan.training, 0) > jetzt ? am(s.plan.training, 0) : am(s.plan.training, 1);
     return { ...s, laeuft: true, beginn: schlaf - 4 * H, plan: { ...s.plan, schlaf, training }, limit: null, limitText: '', vorhaben: [] };
+  }
+
+  // Unter „Morgen danach“ geht es erst morgen weiter, wenn für heute schon etwas geplant ist. Eine Antwort
+  // würde den Plan sonst überschreiben. Ebenso abends, wenn bis zum Training noch eine Nacht liegt.
+  function zuFrueh(s, jetzt) {
+    if (s.plan.schlaf <= jetzt) return false;
+    if (s.laeuft || s.limit !== null || s.vorhaben.length) return true;
+    return phase(s, jetzt) !== 'morgen' && alsNacht(s, jetzt).plan.training > s.plan.schlaf;
   }
 
   // „22:15“ am Abend, „01:30“ in der Nacht danach. bezug: Schlafenszeit dieses Abends
@@ -543,7 +566,7 @@ const Rechner = (() => {
   return { H, R, ARTEN, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
     lage, szenario, kipppunkte, einfluss, limitStatus, zahl, alsLokal, vonLokal, pruefeProfil, pruefeZeiten, pruefeLimit, pruefeGetraenk,
     pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, vorschlag, zeitwahl, mitSchlaf, neuerAbend, aktuell, weiter, verteile, planGetraenke,
-    gruppiere, beschreibe, phase, alsNacht, abendZeit, pruefeNachtrag, pruefeSchlaf, empfehlung,
+    gruppiere, beschreibe, gleich, nochGeplant, ganzerPlan, phase, zuFrueh, alsNacht, abendZeit, pruefeNachtrag, pruefeSchlaf, empfehlung,
     nachtragen, eintragen, entfernen, zeitAendern, zurueck, zf };
 })();
 
@@ -656,7 +679,6 @@ if (typeof document !== 'undefined') (() => {
     for (const a of ['vorher', 'abend', 'morgen']) $('ansicht-' + a).hidden = a !== ansicht;
     // Vorher stehen die Getränke oben, damit beim Antippen nichts verrutscht. Am Abend unten, beim Daumen.
     if (ansicht === 'vorher') $('buehne').insertBefore($('eintragen'), $('ampelkarte')); else $('buehne').append($('eintragen'));
-    $('t-eintragen').textContent = ansicht === 'vorher' ? `Was hast du vor${person().name ? `, ${person().name}` : ''}?` : 'Getränk eintragen';
     $('eintragen-text').hidden = ansicht !== 'vorher';
     $('rueckgaengig').hidden = ansicht === 'vorher';
     document.querySelectorAll('[data-ansicht]').forEach(b => {
@@ -666,12 +688,15 @@ if (typeof document !== 'undefined') (() => {
     });
     geist = null;
     if (ansicht === 'vorher' && (vorher !== 'vorher' || gefuelltFuer !== wer)) planFuellen();
-    $('tafel').scrollTop = 0;
-    window.scrollTo(0, 0);
     zeichnen();
+    for (const z of ['buehne', 'tafel']) $(z).scrollTop = 0;       // jede Ansicht beginnt oben
+    window.scrollTo(0, 0);
     if (feld) { const f = $(feld); f.scrollIntoView({ block: 'center' }); (f.matches('input') ? f : f.querySelector('[aria-pressed=true]') || f.querySelector('button'))?.focus({ preventScroll: true }); }
   }
   const zeigePassend = feld => zeige(R.phase(stand, Date.now()), feld);
+  // Der Abend läuft und es ist schon etwas eingetragen
+  const imGang = () => aktiv() && stand.drinks.length > 0;
+  const planListe = () => imGang() ? R.ganzerPlan(stand.vorhaben, stand.drinks) : stand.vorhaben;
   // Der letzte Abend ist gelaufen, der nächste noch nicht begonnen
   const abendVorbei = () => !!stand && (stand.laeuft || stand.limit !== null) && R.phase(stand, Date.now()) === 'morgen';
   document.querySelectorAll('nav [data-ansicht]').forEach(b => b.addEventListener('click', () => zeige(b.dataset.ansicht)));
@@ -732,6 +757,7 @@ if (typeof document !== 'undefined') (() => {
     else urteil(null, '', 'Deine Trainingszeit ist vorbei', 'Dieser Abend ist abgeschlossen. Beim Neuplanen werden seine Getränke und das alte Limit entfernt.', 'Neuen Abend planen', neuerAbend);
   }
 
+  let planAlsLimit = false;                       // „Limit festlegen“ kann den Plan direkt übernehmen
   function zeichneAbend() {
     const jetzt = Date.now(), { drinks, profil: p, plan, limit } = stand;
     const l = R.lage(drinks, p, plan);
@@ -745,10 +771,14 @@ if (typeof document !== 'undefined') (() => {
     setzeMeldung($('warnungen'), JSON.stringify(w), () => w.map(x => warnung(...x)));
     if (ansicht !== 'abend') return;
 
+    // Ohne Limit den Plan zeigen, sonst sieht es aus, als wäre er weg
+    const geplant = limit === null && !abendVorbei() && stand.vorhaben.length && (!imGang() || R.nochGeplant(stand.vorhaben, drinks).length) ? R.beschreibe(stand.vorhaben).replace(/ × /g, '\u00a0×\u00a0') : '';
+    planAlsLimit = !!geplant && !R.pruefeLimit(R.summe(stand.vorhaben), p);
+
     // Ampel
     const wann = `Training ${tagUhr(plan.training)}, Faustregel`;
     if (vorbei) zeitVorbei(oben);
-    else if (!drinks.length) urteil(null, wann, 'Noch nichts eingetragen', 'Tippe ein Getränk an, sobald du es trinkst.');
+    else if (!drinks.length) urteil(null, wann, 'Noch nichts eingetragen', geplant ? 'Dein Plan ist gespeichert. Tippe ein Getränk erst an, wenn du es trinkst.' : 'Tippe ein Getränk an, sobald du es trinkst.');
     else urteil(l.ampel, wann, '', grundText(l, plan.ziel, true));
     for (const [art, a] of Object.entries(ARTEN)) {
       const em = document.querySelector(`[data-art=${art}] em`);
@@ -764,13 +794,14 @@ if (typeof document !== 'undefined') (() => {
     balken.style.width = `${limit > 0 ? Math.min(100, l.g / limit * 100) : l.g > 0 ? 100 : 0}%`;
     balken.dataset.stufe = status;
     $('limit-hinweis').textContent = {
-      ohne: 'Du hast kein Limit festgelegt.',
+      ohne: geplant ? `Geplant: ${geplant}. Noch kein Limit.` : 'Du hast kein Limit festgelegt.',
       ok: limit === 0 ? 'Dein Plan: kein Alkohol.' : 'Du bist unter deinem Limit.',
       nah: 'Du bist nah an deinem Limit. Guter Moment für ein Wasser.',
       erreicht: 'Dein Limit ist erreicht. Steig jetzt auf Wasser um.',
       ueber: 'Du bist über deinem Limit. Hör für heute auf und steig auf Wasser um.',
     }[status];
     $('limit-setzen').hidden = limit !== null || abendVorbei();
+    $('limit-setzen').textContent = planAlsLimit ? 'Als Limit übernehmen' : 'Limit festlegen';
 
     // Vorschau
     $('vorschaukarte').hidden = vorbei;
@@ -975,8 +1006,8 @@ if (typeof document !== 'undefined') (() => {
   function buehnenbild(jetzt) {
     if (!stand) return { drinks: [] };
     if (ansicht === 'vorher') {
-      const v = vorhaben(jetzt), k = v.k, bisher = aktiv() && !v.ist && stand.drinks.length;
-      return { drinks: k.drinks, p: v.p, plan: k.plan, gedacht: !v.ist || v.gewaehlt, ampel: k.ampel, nurUnten: v.o.langsam, fest: v.gewaehlt,
+      const v = vorhaben(jetzt), k = v.k, bisher = imGang() && !v.ist;
+      return { drinks: k.drinks, p: v.p, plan: k.plan, gedacht: !imGang() || v.gewaehlt, ampel: k.ampel, nurUnten: v.o.langsam, fest: v.gewaehlt,
         echt: v.gewaehlt ? { drinks: v.basis, plan: v.plan, text: 'ohne Änderung' } : bisher ? { drinks: stand.drinks, plan: v.plan, text: 'bisher eingetragen' } : null };
     }
     if (ansicht === 'morgen') {
@@ -1095,17 +1126,18 @@ if (typeof document !== 'undefined') (() => {
     const gruppen = [];
     for (const g of [...drinks].sort((q, r) => q.t - r.t)) {
       const letzte = gruppen.at(-1);
-      if (letzte && x(g.t) - letzte.x < (breit ? 96 : 84)) letzte.ds.push(g); else gruppen.push({ x: x(g.t), ds: [g] });
+      if (letzte && !letzte.ds[0].gedacht === !g.gedacht && x(g.t) - letzte.x < (breit ? 96 : 84)) letzte.ds.push(g); else gruppen.push({ x: x(g.t), ds: [g] });
     }
     let rechts = 0;
     gruppen.forEach((gr, i) => {
       gr.x = (x(gr.ds[0].t) + x(gr.ds.at(-1).t)) / 2;
-      const { ds } = gr, eins = ds.length === 1, gleich = ds.every(q => q.art === ds[0].art);
-      const titel = eins ? name(ds[0]) : gleich && ds[0].art !== 'eigenes' ? `${ds.length} × ${name(ds[0])}` : `${ds.length} Getränke`;
-      const unterzeile = bild.gedacht ? '' : eins || uhr(ds[0].t) === uhr(ds.at(-1).t) ? uhr(ds[0].t) : `${uhr(ds[0].t)} bis ${uhr(ds.at(-1).t)}`;
-      const klick = bild.gedacht ? null : eins ? () => zeitDialog(ds[0].id)
+      const { ds } = gr, gedacht = bild.gedacht || !!ds[0].gedacht, eins = ds.length === 1, gleich = ds.every(q => q.art === ds[0].art);
+      // Neben schon Getrunkenem steht nur „geplant“, keine Zahl: Das soll keine Restmenge sein
+      const titel = gedacht && !bild.gedacht ? 'geplant' : eins ? name(ds[0]) : gleich && ds[0].art !== 'eigenes' ? `${ds.length} × ${name(ds[0])}` : `${ds.length} Getränke`;
+      const unterzeile = gedacht ? '' : eins || uhr(ds[0].t) === uhr(ds.at(-1).t) ? uhr(ds[0].t) : `${uhr(ds[0].t)} bis ${uhr(ds.at(-1).t)}`;
+      const klick = gedacht ? null : eins ? () => zeitDialog(ds[0].id)
         : () => { const l = ansicht === 'morgen' ? 'm-liste' : 'liste'; $('d-liste').open = true; $(l).scrollIntoView({ block: 'center', behavior: 'smooth' }); $(l).querySelector('button')?.focus({ preventScroll: true }); };
-      const k = setzeKnoten('g' + i, `getraenk${bild.gedacht ? ' gedacht' : ''}`, [titel, unterzeile], `${titel}, ${unterzeile}. Ändern oder entfernen`, klick);
+      const k = setzeKnoten('g' + i, `getraenk${gedacht ? ' gedacht' : ''}`, [titel, unterzeile], `${titel}, ${unterzeile}. Ändern oder entfernen`, klick);
       const hoch = Math.max(...ds.map(q => R.wert(drinks, q.t, R.LANGSAM, p, true)));
       const [, r] = lege(k, Math.max(gr.x, li + 4 + k.offsetWidth / 2, rechts + 6 + k.offsetWidth / 2), Math.max(0, y(hoch) - k.offsetHeight - 9));
       rechts = r;
@@ -1156,17 +1188,18 @@ if (typeof document !== 'undefined') (() => {
 
   /* ---------- Vorher: Was hast du vor? Was wäre, wenn? ---------- */
   const feld = n => document.querySelector(`#wenn [name=${n}]:checked`)?.value;
-  // Alles, was die Planung gerade zeigt: Vorhaben oder bisher Eingetragenes, dazu das Szenario
+  // Alles, was die Planung gerade zeigt: das Vorhaben samt schon Eingetragenem, dazu das Szenario.
+  // Schon Getrunkenes zählt immer mit, sonst könnte ein kleiner Plan am laufenden Abend Grün zeigen.
   function vorhaben(jetzt) {
     const { profil: p, plan } = stand;
-    const beginn = aktiv() ? Math.min(stand.beginn, ...stand.drinks.map(d => d.t)) : null;
-    const geplant = R.planGetraenke(stand.vorhaben, plan, jetzt, beginn);
-    const ist = aktiv() && stand.drinks.length > 0 && feld('basis') === 'ist';
+    const rest = imGang() ? R.nochGeplant(stand.vorhaben, stand.drinks) : stand.vorhaben;
+    const geplant = imGang() ? [...stand.drinks, ...R.planGetraenke(rest, plan, jetzt, jetzt).map(d => ({ ...d, gedacht: true }))] : R.planGetraenke(rest, plan, jetzt);
+    const ist = imGang() && (!rest.length || feld('basis') === 'ist');
     const basis = ist ? stand.drinks : geplant;
     const ab = ist ? jetzt : geplant.at(-1)?.t ?? Math.max(jetzt, plan.schlaf - H / 2);   // dann kämen weitere Getränke dazu
     const o = { sorte: feld('sorte'), mehr: +feld('mehr'), spaeter: +feld('spaeter'), frueher: +feld('frueher'),
       langsam: document.querySelector('[name=langsam]').checked, kurz: document.querySelector('[name=kurz]').checked };
-    return { p, plan, ist, basis, ab, o, gewaehlt: !!(o.mehr || o.spaeter || o.frueher || o.langsam || o.kurz), k: R.szenario(basis, p, plan, o, ab) };
+    return { p, plan, ist, rest, basis, ab, o, gewaehlt: !!(o.mehr || o.spaeter || o.frueher || o.langsam || o.kurz), k: R.szenario(basis, p, plan, o, ab) };
   }
   const wennZurueck = () => { document.querySelectorAll('#wenn input').forEach(i => { i.checked = i.defaultChecked; }); };
   $('wenn').addEventListener('change', () => zeichnen());
@@ -1180,16 +1213,18 @@ if (typeof document !== 'undefined') (() => {
 
   function planen(d) {
     if (!auffrischen() || !stand) { zeigePassend(); return; }
-    if (stand.vorhaben.length >= 30) return;
+    const l = planListe();
+    if (l.length >= 30) return;
     document.querySelector('[name=basis][value=plan]').checked = true;
-    stand.vorhaben.push({ art: d.art, ml: d.ml, vol: d.vol, ...(d.name ? { name: d.name } : {}) });
+    stand.vorhaben = [...l, { art: d.art, ml: d.ml, vol: d.vol, ...(d.name ? { name: d.name } : {}) }];
     sichern();
     zeichnen();
   }
   function ausplanen(d) {
     if (!auffrischen() || !stand) { zeigePassend(); return; }
-    const i = stand.vorhaben.findLastIndex(x => x.art === d.art && x.ml === d.ml && x.vol === d.vol && x.name === d.name);
-    if (i >= 0) stand.vorhaben.splice(i, 1);
+    const l = [...planListe()], i = l.findLastIndex(x => R.gleich(x, d));
+    if (i >= 0) l.splice(i, 1);
+    stand.vorhaben = l;
     sichern();
     zeichnen();
     ($('geplant').querySelector('button') || document.querySelector('[data-art=bier]')).focus({ preventScroll: true });
@@ -1203,13 +1238,17 @@ if (typeof document !== 'undefined') (() => {
     sichern();
     zeichnen();
   }
-  $('limit-senden').addEventListener('click', () => setzeLimit(R.summe(stand.vorhaben), R.beschreibe(stand.vorhaben)));
+  $('limit-senden').addEventListener('click', () => setzeLimit(R.summe(planListe()), R.beschreibe(planListe())));
   $('limit-null').addEventListener('click', () => { stand.vorhaben = []; setzeLimit(0, ''); });
   $('zum-abend').addEventListener('click', () => zeige('abend'));
-  $('limit-setzen').addEventListener('click', () => zeige('vorher'));
+  $('limit-setzen').addEventListener('click', () => {
+    if (planAlsLimit) { setzeLimit(R.summe(stand.vorhaben), R.beschreibe(stand.vorhaben)); return; }
+    zeige('vorher');
+    if (!stand.vorhaben.length && !imGang()) kurzinfo('Tippe an, was du heute trinken möchtest, und übernimm es als Limit.', false);
+  });
 
   function zeichneVorhaben(jetzt) {
-    const v = vorhaben(jetzt), { k, o } = v, liste = stand.vorhaben, g = R.summe(liste);
+    const v = vorhaben(jetzt), { k, o } = v, liste = planListe(), g = R.summe(liste);
     const viel = R.promille(g, v.p) >= 2 - 1e-9;
 
     // Getränke-Knöpfe und Liste
@@ -1217,12 +1256,12 @@ if (typeof document !== 'undefined') (() => {
       const n = liste.filter(d => d.art === art).length, em = document.querySelector(`[data-art=${art}] em`);
       em.className = n ? 'zahl' : 'ohne';
       delete em.dataset.ampel;
-      em.textContent = n ? `${n} geplant` : 'antippen';
+      em.textContent = !n ? 'antippen' : imGang() && !v.rest.some(d => d.art === art) ? `schon ${n}` : `${n} geplant`;
     }
     document.querySelectorAll('.getraenke .pille').forEach(b => { b.disabled = viel || liste.length >= 30; });
-    setzeMeldung($('geplant'), JSON.stringify(liste), () => R.gruppiere(liste).map(x => el('li', { class: 'doppelpille' },
+    setzeMeldung($('geplant'), JSON.stringify([liste, v.rest.length]), () => R.gruppiere(liste).map(x => el('li', { class: 'doppelpille' },
       el('span', { text: `${x.n} × ${x.name}` }),
-      el('button', { type: 'button', class: 'weg', text: '−', 'aria-label': `Ein ${x.name} weniger`, klick: () => ausplanen(x.d) }))));
+      v.rest.some(d => R.gleich(d, x.d)) && el('button', { type: 'button', class: 'weg', text: '−', 'aria-label': `Ein ${x.name} weniger`, klick: () => ausplanen(x.d) }))));
 
     // Urteil
     const teile = [o.mehr && `${o.mehr} ${ARTEN[o.sorte].name} mehr`, o.spaeter && `${o.spaeter} h später`, o.frueher && `Training ${o.frueher} h früher`, o.langsam && 'langsamer Abbau', o.kurz && 'unter 6 h Schlaf'].filter(Boolean);
@@ -1239,13 +1278,13 @@ if (typeof document !== 'undefined') (() => {
     const zuHoch = aktiv() && steht && g > stand.limit + 1e-9;
     $('limit-steht').hidden = !steht;
     $('limit-steht').textContent = steht ? (stand.limit === 0 ? 'Dein Plan steht: kein Alkohol.' : `Dein Limit steht: ${limitName()}.`) : '';
-    $('limit-senden').hidden = !liste.length || gleich;
+    $('limit-senden').hidden = !liste.length || gleich || (zuHoch && !v.rest.length);
     $('limit-senden').disabled = viel || zuHoch;
-    $('limit-senden').textContent = !steht ? 'Als Limit übernehmen' : aktiv() ? 'Limit darauf senken' : 'Als neues Limit übernehmen';
+    $('limit-senden').textContent = !steht ? imGang() ? `Als Limit übernehmen: ${R.beschreibe(liste).replace(/ × /g, '\u00a0×\u00a0')}` : 'Als Limit übernehmen' : aktiv() ? 'Limit darauf senken' : 'Als neues Limit übernehmen';
     $('limit-null').hidden = liste.length > 0 || stand.limit === 0 || aktiv();
     $('zum-abend').hidden = !steht;
     $('limit-info').hidden = !steht && !liste.length;
-    $('limit-info').textContent = zuHoch ? 'Der Abend läuft schon. Dein Limit kannst du nur noch senken.'
+    $('limit-info').textContent = zuHoch && v.rest.length ? 'Der Abend läuft schon. Dein Limit kannst du nur noch senken.'
       : aktiv() ? 'Dein Limit ist deine Entscheidung, keine sichere Menge. Du kannst es jetzt nur noch senken.'
         : 'Dein Limit ist deine Entscheidung, keine sichere Menge. Ab dem ersten eingetragenen Getränk kannst du es nur noch senken.';
     if ($('wenn').open) zeichneWenn(v, teile);
@@ -1258,10 +1297,10 @@ if (typeof document !== 'undefined') (() => {
     else if (s.kurz || s.schlafH < 6) t.push(`Achtung: unter 6 h Schlaf`);
     return t.join('. ');
   }
-  function zeichneWenn({ basis, p, plan, o, ab, k }, teile) {
+  function zeichneWenn({ basis, rest, p, plan, o, ab, k }, teile) {
     const jetzt = ab, drinks = basis, sorte = o.sorte, n = ARTEN[sorte].name;
     const rechne = x => R.szenario(drinks, p, plan, { sorte, ...x }, jetzt);
-    $('basis').hidden = !(aktiv() && stand.drinks.length);
+    $('basis').hidden = !(imGang() && rest.length);
     $('wenn-inhalt').hidden = !k.drinks.length;
 
     // Kipppunkte
@@ -1325,8 +1364,7 @@ if (typeof document !== 'undefined') (() => {
     $('f-kg').value = p ? String(p.kg).replace('.', ',') : '';
     radio('sex', p ? p.sex : '');
     $('angaben').open = !stand;
-    const ist = aktiv() && stand.drinks.length > 0 && !stand.vorhaben.length;
-    document.querySelector(`[name=basis][value=${ist ? 'ist' : 'plan'}]`).checked = true;
+    document.querySelector('[name=basis][value=plan]').checked = true;
   }
 
   // Schlafen und Training: antippen, „Andere“ öffnet die genaue Zeit
@@ -1420,6 +1458,8 @@ if (typeof document !== 'undefined') (() => {
     $('plan-kopf').hidden = fertig;
     $('wann').hidden = $('wenn').hidden = $('eintragen').hidden = $('uebernehmen').hidden = !planbar;
     if (!stand) $('ampelkarte').hidden = true;
+    setzeText('t-eintragen', imGang() ? 'Dein Plan für heute' : `Was hast du vor${person().name ? `, ${person().name}` : ''}?`);
+    setzeText('eintragen-text', imGang() ? 'Schon Eingetragenes zählt mit. Hier änderst du nur den Plan. Was du trinkst, trägst du unter „Abend“ ein.' : 'Tippe an, was du heute trinken möchtest. Das ist nur dein Plan, eingetragen wird noch nichts.');
     if (planbar) { zeichneZeiten(); zeichneVorhaben(Date.now()); }
     if (!planbar) $('plan-annahme').hidden = true;
     if (!fertig) return;
@@ -1453,9 +1493,12 @@ if (typeof document !== 'undefined') (() => {
   let morgenFuer = '';
   function zeichneMorgen(jetzt) {
     const s = R.alsNacht(stand, jetzt), m = s.morgen || {}, e = R.empfehlung(s, jetzt);
-    // Steht schon ein Limit für heute Abend, darf eine Antwort hier den Plan nicht überschreiben
-    const zuFrueh = stand.plan.schlaf > jetzt && (stand.laeuft || stand.limit !== null);
+    const zuFrueh = R.zuFrueh(stand, jetzt);
     $('morgen-fragen').hidden = zuFrueh;
+    if (zuFrueh && !stand.laeuft && stand.limit === null && !stand.vorhaben.length) {
+      urteil(null, '', 'Hier geht es morgen weiter', 'Wenn du heute etwas trinkst, trag es unter „Abend“ ein. Morgen siehst du hier, wie es mit dem Training aussieht.', 'Zum Abend', () => zeige('abend'));
+      return;
+    }
     if (zuFrueh) {
       urteil(null, '', stand.laeuft ? 'Der Abend läuft noch' : 'Dein Plan für heute steht', 'Hier trägst du morgen nach, was gefehlt hat, und siehst dann, wie es mit dem Training aussieht.', stand.laeuft ? 'Zum Abend' : 'Zum Plan', () => zeige(stand.laeuft ? 'abend' : 'vorher'));
       return;
@@ -1610,6 +1653,7 @@ if (typeof document !== 'undefined') (() => {
     const jetzt = Date.now();
     zeichneMeldungen();
     zeichneProfil();
+    if (ansicht === 'abend') setzeText('t-eintragen', 'Getränk eintragen');
     if (ansicht !== 'vorher') { $('uebernehmen').hidden = $('plan-annahme').hidden = true; $('eintragen').hidden = ansicht !== 'abend'; }
     $('limitzeile').hidden = ansicht !== 'abend';
     if (ansicht !== 'vorher') { document.querySelectorAll('.getraenke .pille').forEach(b => { b.disabled = false; }); $('geplant').replaceChildren(); delete $('geplant').dataset.stand; $('plan-warnung').replaceChildren(); delete $('plan-warnung').dataset.stand; }
