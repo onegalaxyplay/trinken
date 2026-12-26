@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -45,7 +45,7 @@
 
   <div id="ampelkarte" class="urteil" hidden>
     <p class="rubrik" id="ampel-wann"></p>
-    <h2 class="wort" id="ampel-titel" aria-live="polite"></h2>
+    <h2 class="wort" id="ampel-titel" aria-live="polite" tabindex="-1"></h2>
     <p class="grund" id="ampel-grund"></p>
     <p class="erfahrung" id="ampel-erfahrung" hidden></p>
     <p class="klein" id="ampel-hinweis">Die Ampel ist eine Faustregel. Grün heißt nicht unbedenklich.</p>
@@ -241,7 +241,7 @@
         <label><input type="radio" name="sorte" value="wein"><span>Wein</span></label>
         <label><input type="radio" name="sorte" value="shot"><span>Shot</span></label>
       </div></fieldset>
-      <fieldset><legend>Trinkende und Schlafen später</legend><div class="wahl">
+      <fieldset><legend>Später aufhören und schlafen</legend><div class="wahl">
         <label><input type="radio" name="spaeter" value="0" checked><span>nein</span></label>
         <label><input type="radio" name="spaeter" value="1"><span>1 h</span></label>
         <label><input type="radio" name="spaeter" value="2"><span>2 h</span></label>
@@ -407,6 +407,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=11"></script>
+<script src="script.js?v=12"></script>
 </body>
 </html>

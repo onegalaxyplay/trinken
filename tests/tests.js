@@ -234,13 +234,13 @@ pruefe('Schlafen nach Mitternacht zählt zum Abend davor', R.tagVon(abend({ plan
 pruefe('Nur geplant oder ohne Antwort: kein Eintrag', R.merkeAbend([], abend({ limit: 60, vorhaben: [B] }), D(15, 20)).length === 0 && R.merkeAbend([], ab15({ drinks: [] }), D(16, 9)).length === 0 && R.merkeAbend([], ab15({ drinks: [], morgen: mg({ nichts: true, befinden: null }) }), D(16, 9)).length === 0);
 pruefe('Abend ohne Alkohol zählt, sobald das Befinden da ist', (l => l.length === 1 && l[0].g === 0 && l[0].text === '')(R.merkeAbend([], ab15({ drinks: [], morgen: mg({ nichts: true, befinden: 'gut' }) }), D(16, 9))));
 pruefe('Änderungen ersetzen den Eintrag, alles Entfernte verschwindet', (l => l.length === 1 && l[0].g === 40)(R.merkeAbend([e1], ab15({ drinks: bn(2, 15) }), D(15, 22))) && R.merkeAbend([e1], ab15({ drinks: [] }), D(15, 22)).length === 0);
-pruefe('Ein neuer, leerer Abend löscht nichts', R.merkeAbend([e1], abend(), D(15, 12)).length === 1);
-const so = { ...ab15(), plan: { schlaf: D(16, 23, 30), training: D(17, 17), ziel: 'normal' }, drinks: [...bn(4, 15), ...bn(2, 16).map(d => ({ ...d, id: d.id + 10 }))] };
+pruefe('Ein neuer, leerer Abend löscht nichts', R.merkeAbend([e1], abend({ beginn: D(16, 19, 30) }), D(16, 20)).length === 1);
+const so = { ...ab15(), seit: D(16, 20), plan: { schlaf: D(16, 23, 30), training: D(17, 17), ziel: 'normal' }, drinks: [...bn(4, 15), ...bn(2, 16).map(d => ({ ...d, id: d.id + 10 }))] };
 pruefe('Zweiter Abend in Folge zählt nur seine eigenen Getränke', (l => l.length === 2 && l[0].g === 80 && l[1].g === 40 && l[1].tag === '2027-01-16')(R.merkeAbend([e1], so, D(16, 22))));
 const beantw = [{ ...e1, training: 'leichter' }];
 pruefe('Antwort zum Training bleibt, außer das Training wird verschoben', R.merkeAbend(beantw, ab15({ morgen: mg() }), D(16, 18))[0].training === 'leichter' && R.merkeAbend(beantw, ab15({ plan: { schlaf: D(15, 23, 30), training: D(18, 17), ziel: 'normal' } }), D(16, 18))[0].training === null);
 pruefe('Rückblick übersteht Speichern, höchstens 200 Abende', JSON.stringify(R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), abende: [e1] }] })).alles.personen[0].abende) === JSON.stringify([e1]) &&
-  R.merkeAbend(Array.from({ length: 200 }, (_, i) => ({ ...e1, letzte: null, tag: `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + i % 28).padStart(2, '0')}` })), ab15(), D(15, 22)).length === 200);
+  R.merkeAbend(Array.from({ length: 200 }, (_, i) => ({ ...e1, von: 1e12 + i, letzte: null, tag: `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + i % 28).padStart(2, '0')}` })), ab15(), D(15, 22)).length === 200);
 const kap = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), abende: [e1, e1, null, { tag: 'x' }, { ...e1, tag: '2027-01-14', befinden: 'super', training: 7, schlafH: -1, text: 5 }] }] })).alles.personen[0].abende;
 pruefe('Kaputte Einträge fliegen raus oder werden bereinigt', kap.length === 2 && kap[0].befinden === null && kap[0].training === null && kap[0].schlafH === null && kap[0].text === '');
 pruefe('Alte Daten ohne Rückblick bleiben lesbar', (r => Array.isArray(r.alles.personen[0].abende) && !r.meldung && r.alles.personen[0].stand)(R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ id: 1, name: '', getraenke: [], stand: stand() }] }))));
@@ -251,6 +251,30 @@ pruefe('Kein Satz bei zu wenigen Abenden oder wenn es danach gut ging', R.vergle
 pruefe('Beim Planen nur Warnung, nie Entwarnung', (x => x.schlecht === 3 && x.n === 4)(R.erfahrung(viel, 1.07)) && R.erfahrung(viel, 0.27) === null && R.erfahrung([ea(1, 'gut'), ea(1, 'gut'), ea(1, 'gut')], 1) === null && R.erfahrung(viel, 0) === null);
 pruefe('Gruppen zählen nur Beantwortetes', (g => g.length === 2 && g[0].stufe === 0 && g[1].n === 2 && g[1].befragt === 1 && g[1].trainiert === 1 && g[1].geplant === 0)(R.gruppen([ea(0, 'gut'), ea(1, null, { training: 'aus' }), ea(1, 'matt', { training: 'egal' })])));
 pruefe('Nach dem Training wird ab 1 h und höchstens 7 Tage gefragt', !R.offenesTraining([e1], D(16, 17, 30)) && R.offenesTraining([e1], D(16, 18)) === e1 && !R.offenesTraining([e1], D(23, 18)) && !R.offenesTraining([{ ...e1, training: 'egal' }], D(16, 19)) && !R.offenesTraining([], D(16, 19)));
+
+aus('--- Abende sauber trennen');
+const text = l => l.map(a => `${a.tag.slice(8)} ${a.text}`).join(', '), am = x => abend({ laeuft: true, beginn: D(15, 20), drinks: bn(3, 15), ...x });
+const fertig = R.aktuell({ ...am({ morgen: mg() }), plan: { schlaf: D(15, 23, 30), training: D(16, 8), ziel: 'normal' } }, D(16, 10, 30)), da = R.merkeAbend([], am({ morgen: mg() }), D(16, 9));
+pruefe('Nach dem Training am Morgen wird nicht noch einmal nach gestern gefragt', !fertig.laeuft && R.phase(fertig, D(16, 10, 30), da) === 'vorher' && R.zuFrueh(fertig, D(16, 10, 30), da) && R.phase(fertig, D(16, 10, 30), []) === 'morgen' && !R.zuFrueh(fertig, D(16, 10, 30), []));
+pruefe('Am nächsten Morgen wird wieder gefragt', R.phase(fertig, D(17, 9), da) === 'morgen' && !R.zuFrueh(fertig, D(17, 9), da));
+pruefe('Zwei Abende am selben Kalendertag bleiben beide stehen', text(R.merkeAbend(da, abend({ laeuft: true, beginn: D(15, 23, 50), drinks: bn(1, 15, 23) }), D(15, 23, 55))) === '15 3 × Bier, 15 1 × Bier');
+pruefe('Andere Schlafenszeit über den Mittag hinweg: ein Abend bleibt ein Eintrag', (l => l.length === 1 && l[0].tag === '2027-01-16')(R.merkeAbend(da, am({ plan: { schlaf: D(16, 13), training: D(17, 8), ziel: 'normal' } }), D(16, 9))));
+const alt15 = da.map(({ von, ...a }) => a);
+pruefe('Einträge im alten Format werden erkannt und ersetzt', (l => l.length === 1 && l[0].von === D(15, 20) && l[0].g === 40)(R.merkeAbend(alt15, am({ drinks: bn(2, 15) }), D(16, 9))));
+pruefe('Gelöschter erster Abend: seine Getränke wandern nicht in den zweiten', text(R.merkeAbend([], so, D(16, 22))) === '16 2 × Bier');
+pruefe('g/kg im Rückblick wird nicht auf eine Schwelle hochgerundet', R.merkeAbend([], am({ profil: { alter: 25, kg: 70.625, sex: 'm' } }), D(16, 9))[0].gkg === 0.849);
+const v1 = am({ morgen: mg(), plan: { schlaf: D(15, 23, 30), training: D(16, 13), ziel: 'normal' } }), v2 = R.weiter(v1, D(16, 13, 30));
+R.eintragen(v2, { ...B, t: D(16, 13, 30) }, { plan: v1.plan, morgen: v1.morgen, seit: v1.seit ?? null });
+const v3 = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: v2 }] })).alles.personen[0].stand, ez = R.zurueck(v3);
+pruefe('Rückgängig stellt auch Trainingszeit und Antworten wieder her', v2.plan.training > D(17, 0) && v2.morgen === null && v2.drinks.length === 4 && !!ez.davor && v3.plan.training === D(16, 13) && v3.morgen.befinden === 'matt' && v3.seit === undefined && v3.drinks.length === 3, JSON.stringify([v2.morgen, v3.plan, v3.morgen, v3.seit]));
+const nn = am({ drinks: [], morgen: mg({ nichts: true }) }); R.nachtragen(nn, B, [D(15, 21), D(15, 22)]); const nn1 = nn.morgen.nichts; R.zurueck(nn); const nn2 = nn.morgen.nichts; R.eintragen(nn, { ...B, t: D(15, 21) });
+pruefe('Rückgängig stellt „Nichts getrunken“ wieder her', !nn1 && nn2 && !nn.morgen.nichts && R.zurueck(nn) && nn.morgen.nichts === true);
+pruefe('Kaputtes „davor“ wird verworfen, der Eintrag bleibt rücknehmbar', (s => s.verlauf.length === 1 && !('davor' in s.verlauf[0]) && R.zurueck(s) && s.drinks.length === 3)(R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: { ...v2, verlauf: [{ ...v2.verlauf.at(-1), davor: { plan: { schlaf: 5 }, morgen: 7, seit: 'x' } }] } }] })).alles.personen[0].stand));
+const startet = (x, t = D(15, 9)) => { const s = am({ drinks: [], ...x }); R.pruefeLauf(s, t); return s.laeuft; };
+pruefe('Versehentlicher Tipp am Vormittag sperrt den Tag nicht', !startet({}) && startet({ limit: 60 }) && startet({ drinks: bn(1, 15) }) && startet({ morgen: mg({ nichts: true }) }) && startet({}, D(16, 9)) && startet({ laeuft: false, drinks: bn(1, 15) }));
+pruefe('Zurückgenommener Abend verschwindet aus dem Rückblick', R.merkeAbend(da, abend({ beginn: D(15, 20) }), D(15, 21)).length === 0 && R.merkeAbend(da, abend({ beginn: D(16, 9) }), D(16, 9)).length === 1);
+pruefe('Angezeigte g/kg werden abgerundet', R.proKg(0.8496) === '0,84 g/kg' && R.proKg(0.85) === '0,85 g/kg' && R.proKg(0.5) === '0,50 g/kg' && R.proKg(0.29) === '0,29 g/kg' && R.proKg(1.15) === '1,15 g/kg');
+pruefe('Einheiten hinter der Zahl stören nicht', R.zahl('75 kg') === 75 && R.zahl('75kg') === 75 && R.zahl('4,9 %') === 4.9 && R.zahl('330 ml') === 330 && R.zahl('5 Vol.-%') === 5 && R.zahl('25 Jahre') === 25 && [ 'kg', '%', '', '0,5 l', '7 5 kg', '75 kgg', '5 % 5' ].every(x => Number.isNaN(R.zahl(x))));
 
 aus(`\n${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) throw new Error('Tests fehlgeschlagen');
