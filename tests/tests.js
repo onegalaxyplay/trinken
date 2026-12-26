@@ -219,5 +219,11 @@ pruefe('Abends ohne Plan und Training erst morgen: auch noch zu früh', R.zuFrue
 pruefe('Am Morgen und vor dem Training wird gefragt', !R.zuFrueh(abend(), D(15, 9)) && !R.zuFrueh(abend(), D(15, 15)));
 pruefe('Nach der Schlafenszeit wird gefragt', !R.zuFrueh(abend({ laeuft: true, drinks: getr }), D(16, 8)));
 
+aus('--- Beispiel beim ersten Besuch');
+const bsp = t => { const b = R.beispiel(t); return { ...b, l: R.lage(b.drinks, b.p, b.plan) }; };
+pruefe('3 Bier, 75 kg, Training 17 Uhr: Gelb, 0,80 g/kg', (b => b.l.ampel === 'gelb' && nah(b.l.gkg, 0.8) && b.l.oben === 0 && b.drinks.length === 3)(bsp(D(15, 19))));
+pruefe('Zu jeder Stunde gleich, auch bei der Zeitumstellung', [[2027, 0, 15], [2027, 2, 27], [2027, 2, 28], [2027, 9, 30], [2027, 9, 31], [2027, 11, 31]].every(([j, m, d]) => Array.from({ length: 24 }, (_, h) => bsp(new Date(j, m, d, h, 20).getTime())).every(b =>
+  b.l.ampel === 'gelb' && b.l.oben === 0 && new Date(b.plan.training).getHours() === 17 && new Date(b.plan.schlaf).getHours() === 23 && b.drinks[0].t < b.drinks[2].t && b.drinks[2].t < b.plan.schlaf)));
+
 aus(`\n${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) throw new Error('Tests fehlgeschlagen');

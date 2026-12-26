@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -35,7 +35,7 @@
     <nav class="leiste" aria-label="Bereiche">
       <button type="button" data-ansicht="vorher">Planen</button>
       <button type="button" data-ansicht="abend">Eintragen</button>
-      <button type="button" data-ansicht="morgen">Morgen</button>
+      <button type="button" data-ansicht="morgen">Morgen<small id="morgen-wann" hidden>ab morgen früh</small></button>
       <button type="button" class="notfallknopf" data-notfall>Notfall</button>
     </nav>
   </header>
@@ -54,6 +54,10 @@
     <div class="zeile"><span id="limit-hinweis"></span><span class="klein" id="limit-text"></span></div>
     <div class="balken" aria-hidden="true"><div id="limit-balken"></div></div>
     <button type="button" class="knopf" id="limit-setzen">Limit festlegen</button>
+  </div>
+  <div id="standzeile" class="standzeile" hidden>
+    <span id="stand-text"></span>
+    <button type="button" class="knopf leise" id="kurve-knopf" aria-controls="verlauf" aria-expanded="false">Kurve zeigen</button>
   </div>
   <div id="plan-warnung" class="hinweise" role="alert"></div>
 
@@ -181,7 +185,7 @@
     <!-- ===== Vorher ===== -->
     <section id="ansicht-vorher" hidden>
       <div id="plan-kopf" class="urteil"><h2 class="wort" id="plan-titel"></h2>
-      <p id="plan-einleitung">Was kann ein Abend mit Alkohol für Schlaf und Training bedeuten? Drei Angaben reichen für eine grobe Schätzung.</p></div>
+      <p id="plan-einleitung">So sieht ein Ergebnis aus. Drei Angaben reichen für deine eigene grobe Schätzung.</p></div>
 
       <div id="wann" class="felder">
         <fieldset id="wann-schlaf"><legend>Wann gehst du schlafen?</legend><div class="zeiten" id="wahl-schlaf"></div></fieldset>
@@ -358,6 +362,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=9"></script>
+<script src="script.js?v=10"></script>
 </body>
 </html>
