@@ -166,6 +166,7 @@ button.pille:active { background: color-mix(in srgb, var(--farbe) 18%, var(--fla
 .getraenke em.marke { display: flex; justify-content: center; }
 .getraenke em.zahl { color: color-mix(in srgb, var(--alkohol) 70%, var(--text)); font-weight: 650; }
 .getraenke em.ohne { font-weight: 400; color: var(--text-leise); }
+.getraenke em.drueber { font-weight: 600; }
 .getraenke :is(em.tun, .tat) { font-weight: 600; color: color-mix(in srgb, var(--alkohol) 55%, var(--text)); }
 .getraenke .tat { display: block; margin-top: 4px; font-size: 13.5px; }
 /* Größe umschalten: ein eigener Knopf rechts im Getränke-Knopf */

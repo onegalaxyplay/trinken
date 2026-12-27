@@ -961,9 +961,11 @@ if (typeof document !== 'undefined') (() => {
     for (const art in ARTEN) {
       const em = document.querySelector(`[data-art=${art}] em`);
       const v = R.lage([...drinks, { ...sorte(art), t: jetzt }], p, plan);
-      em.className = vorbei ? 'ohne' : 'marke';
-      if (vorbei) delete em.dataset.ampel; else em.dataset.ampel = v.ampel;
-      em.textContent = vorbei ? '' : limit !== null && v.g > limit + 1e-9 ? 'über Limit' : `danach ${FARBE[v.ampel]}`;
+      // „über Limit“ steht ohne Ampelpunkt: Ein grüner daneben sähe wie eine Erlaubnis aus
+      const drueber = !vorbei && limit !== null && v.g > limit + 1e-9, punkt = !vorbei && !drueber;
+      em.className = vorbei ? 'ohne' : drueber ? 'drueber' : 'marke';
+      if (punkt) em.dataset.ampel = v.ampel; else delete em.dataset.ampel;
+      em.textContent = vorbei ? '' : drueber ? 'über Limit' : `danach ${FARBE[v.ampel]}`;
     }
     knopfText('eigenes', 'ohne', '30 zur Auswahl');
     // Limit. Bewusst ohne „noch so viel“: Das soll nicht zum Auffüllen einladen.
