@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -43,6 +43,11 @@
   <div id="meldungen" class="hinweise" role="status"></div>
   <div id="warnungen" class="hinweise" role="alert"></div>
 
+  <!-- Nur am Handy unter „Planen“: Dort liegt die Zeitwahl sonst weit unten -->
+  <div id="zeitzeile" class="zeitzeile" hidden>
+    <button type="button" id="zz-schlaf"></button>
+    <button type="button" id="zz-training"></button>
+  </div>
   <div id="ampelkarte" class="urteil" hidden>
     <p class="rubrik" id="ampel-wann"></p>
     <h2 class="wort" id="ampel-titel" aria-live="polite" tabindex="-1"></h2>
@@ -90,12 +95,21 @@
       <h2 id="t-eintragen">Getränk eintragen</h2>
       <button type="button" class="knopf leise" id="rueckgaengig">Rückgängig</button>
     </div>
-    <p class="klein" id="eintragen-text">Tippe an, was du heute trinken möchtest. Das ist nur dein Plan, eingetragen wird noch nichts.</p>
+    <p class="klein" id="eintragen-text">Zum Planen antippen. Eingetragen wird noch nichts.</p>
     <div class="getraenke">
-      <button type="button" class="pille" data-art="bier"><b>Bier</b><span>0,5 l 5 %</span><strong class="tat">+ getrunken</strong><em></em></button>
-      <button type="button" class="pille" data-art="wein"><b>Wein</b><span>0,2 l 12 %</span><strong class="tat">+ getrunken</strong><em></em></button>
-      <button type="button" class="pille" data-art="shot"><b>Shot</b><span>4 cl 40 %</span><strong class="tat">+ getrunken</strong><em></em></button>
-      <button type="button" class="pille" id="eigenes"><b>Eigenes</b><span>ml und %</span><strong class="tat">+ getrunken</strong><em class="ohne">wählen</em></button>
+      <div class="glas">
+        <button type="button" class="pille" data-art="bier"><b>Bier</b><i class="vorlesen" id="gv-bier"></i><span>5 %</span><strong class="tat">+ getrunken</strong><em></em></button>
+        <button type="button" class="groesse" data-groesse="bier" id="gr-bier"></button>
+      </div>
+      <div class="glas">
+        <button type="button" class="pille" data-art="wein"><b>Wein</b><i class="vorlesen" id="gv-wein"></i><span>12 %</span><strong class="tat">+ getrunken</strong><em></em></button>
+        <button type="button" class="groesse" data-groesse="wein" id="gr-wein"></button>
+      </div>
+      <div class="glas">
+        <button type="button" class="pille" data-art="shot"><b>Shot</b><i class="vorlesen" id="gv-shot"></i><span>40 %</span><strong class="tat">+ getrunken</strong><em></em></button>
+        <button type="button" class="groesse" data-groesse="shot" id="gr-shot"></button>
+      </div>
+      <button type="button" class="pille" id="eigenes"><b>Andere</b><span>30 Getränke</span><strong class="tat">+ getrunken</strong><em class="ohne"></em></button>
     </div>
     <ul id="geplant" class="chips" aria-label="Geplant"></ul>
   </section>
@@ -151,11 +165,15 @@
               <label><input type="radio" name="nsorte" value="bier" checked><span>Bier</span></label>
               <label><input type="radio" name="nsorte" value="wein"><span>Wein</span></label>
               <label><input type="radio" name="nsorte" value="shot"><span>Shot</span></label>
-              <label><input type="radio" name="nsorte" value="eigenes"><span>Eigenes</span></label>
+              <label><input type="radio" name="nsorte" value="eigenes"><span>Andere</span></label>
             </div></fieldset>
-            <div class="feldpaar" id="n-eigenes" hidden>
+            <fieldset id="n-groesse"><legend>Größe</legend><div class="wahl" id="n-groessen"></div></fieldset>
+            <div class="felder" id="n-eigenes" hidden>
+            <div class="feld"><label for="n-liste">Getränk</label><div class="auswahl"><select id="n-liste"></select></div></div>
+            <div class="feldpaar">
               <div class="feld"><label for="n-ml">Menge in ml</label><input id="n-ml" inputmode="decimal" aria-describedby="e-nml"><p class="fehler" id="e-nml"></p></div>
               <div class="feld"><label for="n-vol">Alkohol in Vol.-%</label><input id="n-vol" inputmode="decimal" aria-describedby="e-nvol"><p class="fehler" id="e-nvol"></p></div>
+            </div>
             </div>
             <div class="feld"><label for="n-anzahl">Wie viele ungefähr?</label>
               <div class="stufen">
@@ -315,7 +333,9 @@
   <footer class="fusszeile">© 2026 Samuel Rodrigues</footer>
 </aside>
 
-<div id="kurzinfo" class="kurzinfo" role="status" hidden><span></span><button type="button">Rückgängig</button></div>
+<div id="kurzinfo" class="kurzinfo" role="status" hidden><span id="info-text"></span><button type="button" id="info-zurueck">Rückgängig</button>
+  <div id="info-frueher" hidden>Schon früher? <button type="button" data-vor="30">vor 30 min</button><button type="button" data-vor="60">vor 1 h</button></div>
+</div>
 
 <dialog id="d-notfall" aria-labelledby="t-notfall">
   <h2 id="t-notfall" class="wort">Notfall</h2>
@@ -336,9 +356,11 @@
 </dialog>
 
 <dialog id="d-eigenes" aria-labelledby="t-eigenes">
+  <h2 id="t-eigenes" class="wort">Andere Getränke</h2>
+  <p class="klein" id="andere-text"></p>
+  <div id="gemerkt" hidden><p class="rubrik alkohol">Von dir gemerkt</p><ul id="gemerkt-liste" class="chips"></ul></div>
+  <details id="selbst"><summary>Selbst angeben: ml und %</summary>
   <form id="eigenesform" class="felder" novalidate autocomplete="off">
-    <h2 id="t-eigenes" class="wort">Eigenes Getränk</h2>
-    <div id="gemerkt" hidden><p class="rubrik alkohol" id="gemerkt-titel"></p><ul id="gemerkt-liste" class="chips"></ul></div>
     <div class="feldpaar">
       <div class="feld"><label for="g-ml">Menge in ml</label><input id="g-ml" inputmode="decimal" aria-describedby="e-ml"><p class="fehler" id="e-ml"></p></div>
       <div class="feld"><label for="g-vol">Alkohol in Vol.-%</label><input id="g-vol" inputmode="decimal" aria-describedby="e-vol"><p class="fehler" id="e-vol"></p></div>
@@ -346,8 +368,10 @@
     <div class="feld"><label for="g-zeit">Uhrzeit</label><input id="g-zeit" type="datetime-local" aria-describedby="e-gzeit"><p class="fehler" id="e-gzeit"></p></div>
     <div class="feld"><label for="g-name">Name zum Merken (freiwillig)</label><input id="g-name" maxlength="24" placeholder="zum Beispiel Radler" spellcheck="false" aria-describedby="g-name-hilfe"><p class="klein" id="g-name-hilfe">Mit Namen steht das Getränk beim nächsten Mal hier bereit.</p></div>
     <button type="submit" class="knopf haupt" id="eigenes-senden">Eintragen</button>
-    <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
   </form>
+  </details>
+  <div id="andere-liste"></div>
+  <div class="zwei fuss"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
 <dialog id="d-zeit" aria-labelledby="t-zeit">
@@ -368,6 +392,7 @@
 <dialog id="d-wann" aria-labelledby="t-wann">
   <form id="wannform" class="felder" novalidate>
     <h2 class="wort" id="t-wann"></h2>
+    <div class="zeiten" id="w-wahl"></div>
     <div class="feld"><label for="w-zeit">Tag und Uhrzeit</label><input id="w-zeit" type="datetime-local" aria-describedby="e-wann"><p class="fehler" id="e-wann"></p></div>
     <button type="submit" class="knopf haupt">Übernehmen</button>
     <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
@@ -407,6 +432,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=12"></script>
+<script src="script.js?v=13"></script>
 </body>
 </html>

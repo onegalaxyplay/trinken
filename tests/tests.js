@@ -83,8 +83,25 @@ const halb = R.lesen(JSON.stringify({ ...stand(), drinks: [{ id: 1, art: 'bier',
 pruefe('Teilweise kaputt: gute Einträge bleiben, mit Hinweis', halb.alles.personen[0].stand.drinks.length === 1 && !!halb.meldung);
 pruefe('Leerer Speicher ist kein Fehler', R.lesen(null).alles.personen[0].stand === null && !R.lesen(null).meldung);
 
+aus('--- Größen und Liste');
+const klein = R.sorte('bier', { bier: 330 }), gross = R.sorte('bier', {});
+pruefe('Ohne Wahl gelten die alten Mengen', ['bier', 'wein', 'shot'].map(a => R.sorte(a).ml).join() === '500,200,40' && R.sorte('wein', undefined).ml === 200);
+pruefe('Gewählte Größe zählt', nah(R.summe([klein]), 13.2, 1e-9) && nah(R.summe([gross]), 20, 1e-9));
+pruefe('Umschalten geht im Kreis', R.naechsteGroesse('bier', 500) === 330 && R.naechsteGroesse('bier', 330) === 500 && R.naechsteGroesse('wein', 200) === 100 && R.naechsteGroesse('shot', 999) === 20);
+pruefe('Größen in Worten', [500, 330, 1000, 250, 40, 20, 45, 355, 12.5].map(R.inGlas).join(' ') === '0,5 l 0,33 l 1 l 0,25 l 4 cl 2 cl 45 ml 355 ml 12,5 ml', [500, 330, 1000, 250, 40, 20, 45, 355, 12.5].map(R.inGlas).join(' '));
+pruefe('Größe steht dabei, wenn sie abweicht oder zwei gemischt sind', R.beschreibe([gross, gross]) === '2 × Bier' && R.beschreibe([klein, klein]) === '2 × Bier 0,33 l' && R.beschreibe([gross, klein, klein]) === '1 × Bier 0,5 l, 2 × Bier 0,33 l', R.beschreibe([gross, klein, klein]));
+pruefe('Andere Größe gilt als anderes Getränk', !R.gleich(klein, gross) && R.nochGeplant([gross, gross], [{ ...klein, t: T0 }]).length === 1);
+const groe = g => R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ id: 1, name: '', getraenke: [], groessen: g, stand: null, abende: [] }] }));
+pruefe('Kaputte Größen werden verworfen', [null, 5, 'x', [], { bier: 1e9, wein: '100', shot: null, rum: 20 }].every(g => JSON.stringify(groe(g).alles.personen[0].groessen) === '{}' && !groe(g).meldung) && groe({ bier: 330, wein: 7 }).alles.personen[0].groessen.bier === 330);
+pruefe('Alte Daten ohne Größen bleiben lesbar', groe(undefined).alles.personen.length === 1 && !groe(undefined).meldung);
+const alle30 = R.LISTE.flatMap(x => x.getraenke);
+pruefe('30 Getränke mit gültigen Werten', alle30.length === 30 && new Set(alle30.map(d => d.name)).size === 30 && alle30.every(d => d.name.length <= 24 && R.pruefeGetraenk({ ml: String(d.ml), vol: String(d.vol).replace('.', ',') }).ok), alle30.length);
+pruefe('Alkoholmenge je Getränk ist plausibel', alle30.every(d => { const g = R.summe([d]); return g >= 2 && g <= 48; }), alle30.map(d => d.name + ' ' + R.summe([d]).toFixed(1)).join(', '));
+pruefe('Aus der Liste gespeichert und wieder gelesen', (() => { const s = stand(); alle30.forEach(d => R.eintragen(s, { ...d, t: T0 })); const g = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: s }] })); return g.alles.personen[0].stand.drinks.every((d, i) => d.name === alle30[i].name && d.ml === alle30[i].ml) && !g.meldung; })());
+pruefe('Szenario rechnet mit der gewählten Größe', nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', ml: 330, mehr: 2 }, T0).g, 26.4, 1e-9) && nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', mehr: 2 }, T0).g, 40, 1e-9));
+
 aus('--- Profile');
-const zweiP = { v: 2, aktiv: 2, personen: [{ id: 1, name: 'Sam', getraenke: [{ name: 'Radler', ml: 500, vol: 2.5 }], stand: stand(), abende: [] }, { id: 2, name: 'Kim', getraenke: [], stand: { ...stand(), limit: 20 }, abende: [] }] };
+const zweiP = { v: 2, aktiv: 2, personen: [{ id: 1, name: 'Sam', getraenke: [{ name: 'Radler', ml: 500, vol: 2.5 }], groessen: { bier: 330 }, stand: stand(), abende: [] }, { id: 2, name: 'Kim', getraenke: [], groessen: {}, stand: { ...stand(), limit: 20 }, abende: [] }] };
 const gel = R.lesen(JSON.stringify(zweiP));
 pruefe('Zwei Profile verlustfrei gespeichert', JSON.stringify(gel.alles) === JSON.stringify(zweiP) && !gel.meldung);
 const einsKaputt = R.lesen(JSON.stringify({ ...zweiP, personen: [{ ...zweiP.personen[0], stand: { v: 1 } }, zweiP.personen[1]] }));
@@ -124,7 +141,7 @@ pruefe('Kurz vor oder nach der Schlafenszeit: nie in der Vergangenheit', zeiten(
 pruefe('Laufender Abend: Plan beginnt mit dem Abend', zeiten(2, T0 + 2 * H, T0 - H).join() === '-1,3');
 pruefe('Leeres Vorhaben', zeiten(0).length === 0 && R.beschreibe([]) === '');
 pruefe('Gramm bleiben genau gleich', nah(R.summe(R.planGetraenke([B, W, B], ps, T0)), 59.2, 1e-9));
-pruefe('Beschreibung fasst zusammen', R.beschreibe([B, W, B, { art: 'eigenes', name: 'Radler', ml: 500, vol: 2.5 }, { art: 'eigenes', ml: 330, vol: 4.9 }]) === '2 × Bier, 1 × Wein, 1 × Radler, 1 × 330 ml mit 4,9 %', R.beschreibe([B, W, B]));
+pruefe('Beschreibung fasst zusammen', R.beschreibe([B, W, B, { art: 'eigenes', name: 'Radler', ml: 500, vol: 2.5 }, { art: 'eigenes', ml: 330, vol: 4.9 }]) === '2 × Bier, 1 × Wein, 1 × Radler, 1 × 0,33 l mit 4,9 %', R.beschreibe([B, W, B]));
 pruefe('Kaputtes Vorhaben schadet nicht', (x => x.vorhaben.length === 1 && x.limit === 40)(R.lesen(JSON.stringify({ ...stand(), vorhaben: [B, null, { ml: 'x' }] })).alles.personen[0].stand));
 
 aus('--- Vorher, Abend, Morgen danach');
