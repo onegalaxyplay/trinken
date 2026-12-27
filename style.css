@@ -282,6 +282,9 @@ table { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-
 th { text-align: left; color: var(--text-leise); font-weight: 500; font-size: 13.5px; }
 th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rand); vertical-align: top; }
 .fusszeile { padding: 10px 26px 12px; border-top: 1px solid var(--rand); font-size: 12px; color: var(--text-leise); }
+/* Dezenter Weg zurück zur Startseite; der Innenabstand vergrößert nur die Trefferfläche */
+.fusszeile a { padding: 8px 4px; margin: 0 -4px; color: inherit; text-decoration-color: var(--rand-stark); text-underline-offset: 3px; }
+.fusszeile a:hover { color: var(--text); text-decoration-color: currentColor; }
 
 /* Szenarien: je Szenario ein Block */
 .szenarien, .szenarien tbody { display: block; }
