@@ -94,10 +94,11 @@ pruefe('Andere Größe gilt als anderes Getränk', !R.gleich(klein, gross) && R.
 const groe = g => R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ id: 1, name: '', getraenke: [], groessen: g, stand: null, abende: [] }] }));
 pruefe('Kaputte Größen werden verworfen', [null, 5, 'x', [], { bier: 1e9, wein: '100', shot: null, rum: 20 }].every(g => JSON.stringify(groe(g).alles.personen[0].groessen) === '{}' && !groe(g).meldung) && groe({ bier: 330, wein: 7 }).alles.personen[0].groessen.bier === 330);
 pruefe('Alte Daten ohne Größen bleiben lesbar', groe(undefined).alles.personen.length === 1 && !groe(undefined).meldung);
-const alle30 = R.LISTE.flatMap(x => x.getraenke);
-pruefe('30 Getränke mit gültigen Werten', alle30.length === 30 && new Set(alle30.map(d => d.name)).size === 30 && alle30.every(d => d.name.length <= 24 && R.pruefeGetraenk({ ml: String(d.ml), vol: String(d.vol).replace('.', ',') }).ok), alle30.length);
-pruefe('Alkoholmenge je Getränk ist plausibel', alle30.every(d => { const g = R.summe([d]); return g >= 2 && g <= 48; }), alle30.map(d => d.name + ' ' + R.summe([d]).toFixed(1)).join(', '));
-pruefe('Aus der Liste gespeichert und wieder gelesen', (() => { const s = stand(); alle30.forEach(d => R.eintragen(s, { ...d, t: T0 })); const g = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: s }] })); return g.alles.personen[0].stand.drinks.every((d, i) => d.name === alle30[i].name && d.ml === alle30[i].ml) && !g.meldung; })());
+const ausListe = R.LISTE.flatMap(x => x.getraenke);
+pruefe('60 Getränke mit gültigen Werten', ausListe.length === 60 && R.ANZAHL === 60 && new Set(ausListe.map(d => d.name.toLowerCase())).size === 60 && ausListe.every(d => d.name.length <= 24 && R.pruefeGetraenk({ ml: String(d.ml), vol: String(d.vol).replace('.', ',') }).ok), ausListe.length);
+pruefe('Hubertus Tropfen, Fanta Korn und Cola Korn sind dabei', ['Hubertus Tropfen 20 30', 'Fanta Korn 250 8', 'Cola Korn 250 8'].every(x => ausListe.some(d => `${d.name} ${d.ml} ${d.vol}` === x)) && R.LISTE.every(x => x.sprung && x.titel && x.getraenke.length));
+pruefe('Alkoholmenge je Getränk ist plausibel', ausListe.every(d => { const g = R.summe([d]); return g >= 2 && g <= 48; }), ausListe.map(d => d.name + ' ' + R.summe([d]).toFixed(1)).join(', '));
+pruefe('Aus der Liste gespeichert und wieder gelesen', (() => { const s = stand(); ausListe.forEach(d => R.eintragen(s, { ...d, t: T0 })); const g = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: s }] })); return g.alles.personen[0].stand.drinks.every((d, i) => d.name === ausListe[i].name && d.ml === ausListe[i].ml) && !g.meldung; })());
 pruefe('Szenario rechnet mit der gewählten Größe', nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', ml: 330, mehr: 2 }, T0).g, 26.4, 1e-9) && nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', mehr: 2 }, T0).g, 40, 1e-9));
 
 aus('--- Profile');

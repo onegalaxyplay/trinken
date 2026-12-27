@@ -386,7 +386,17 @@ dialog { width: calc(100% - 24px); max-width: 440px; max-height: 94dvh; overflow
 dialog { overscroll-behavior: contain; }
 dialog::backdrop { background: rgba(27, 26, 23, .55); }
 dialog > * + * { margin-top: 14px; }
-/* 30 gängige Getränke */
+/* Gängige Getränke, darüber Sprungknöpfe zu den Gruppen */
+.spruenge { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.spruenge button { grid-column: span 2; min-height: 44px; padding: 6px 4px; border: 1.5px solid var(--rand); border-radius: 22px; background: var(--flaeche); font-size: 14px; font-weight: 600; }
+.spruenge button:nth-child(n + 4) { grid-column: span 3; }
+.spruenge button:hover { border-color: var(--text-leise); }
+@media (min-width: 440px) {
+  .spruenge { display: flex; gap: 6px; }
+  .spruenge button { flex: 1 1 auto; padding-inline: 8px; }
+}
+#andere-liste h3 { scroll-margin-top: 16px; }
+#andere-liste h3:focus { outline: none; }
 .sorten { list-style: none; padding: 0; margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .sorten li { display: grid; }
 .sorten button { min-height: 52px; padding: 6px 10px 7px; border: 1.5px solid color-mix(in srgb, var(--alkohol) 45%, var(--rand)); border-radius: 26px; background: var(--flaeche); line-height: 1.2; }

@@ -14,15 +14,21 @@ const Rechner = (() => {
     wein: { name: 'Wein', ml: 200, vol: 12, groessen: [100, 200] },
     shot: { name: 'Shot', ml: 40, vol: 40, groessen: [20, 40] },
   };
-  // 30 gängige Getränke unter „Andere“: [Name, ml, Vol.-%]. Mixgetränke nach üblichen Barrezepten, als
-  // fertiges Glas gerechnet (Gin Tonic: 5 cl mit 40 % auf 250 ml sind 8 %) und eher zu stark als zu schwach.
+  // Gängige Getränke unter „Andere“, je Gruppe [Name, ml, Vol.-%]. Mixgetränke nach üblichen Rezepten, als
+  // fertiges Glas gerechnet (Gin Tonic: 5 cl mit 40 % auf 250 ml sind 8 %, Fanta Korn: 6 cl mit 32 % ebenso)
+  // und eher zu stark als zu schwach. sprung: kurzer Name für die Sprungknöpfe über der Liste.
   const LISTE = [
-    ['Bier und Cider', [['Pils', 300, 4.9], ['Helles', 500, 5], ['Weizen', 500, 5.4], ['Radler', 500, 2.5], ['Kölsch', 200, 4.8], ['Maß Bier', 1000, 6], ['Cider', 330, 4.5]]],
-    ['Wein und Sekt', [['Weißwein', 200, 12], ['Rotwein', 200, 13], ['Weinschorle', 250, 6], ['Sekt', 100, 11.5], ['Prosecco', 100, 11], ['Glühwein', 200, 11]]],
-    ['Cocktails und Longdrinks', [['Aperol Spritz', 200, 9], ['Hugo', 200, 8], ['Lillet Wild Berry', 200, 5], ['Gin Tonic', 250, 8], ['Cuba Libre', 250, 8], ['Whisky Cola', 250, 7], ['Wodka Energy', 250, 7],
-      ['Moscow Mule', 250, 8], ['Mojito', 250, 8], ['Caipirinha', 200, 12], ['Piña Colada', 300, 8], ['Sex on the Beach', 250, 8], ['Long Island Iced Tea', 300, 12]]],
-    ['Shots und Likör', [['Jägermeister', 20, 35], ['Tequila', 20, 38], ['Berliner Luft', 20, 18], ['Baileys', 40, 17]]],
-  ].map(([titel, l]) => ({ titel, getraenke: l.map(([name, ml, vol]) => ({ art: 'eigenes', name, ml, vol })) }));
+    ['Bier', 'Bier und Cider', [['Pils', 300, 4.9], ['Helles', 500, 5], ['Weizen', 500, 5.4], ['Radler', 500, 2.5], ['Kölsch', 200, 4.8], ['Altbier', 200, 4.8], ['Bockbier', 500, 7], ['Maß Bier', 1000, 6], ['Desperados', 330, 5.9],
+      ['Cider', 330, 4.5], ['Apfelwein', 300, 6]]],
+    ['Wein', 'Wein und Sekt', [['Weißwein', 200, 12], ['Rotwein', 200, 13], ['Rosé', 200, 12], ['Weinschorle', 250, 6], ['Sekt', 100, 11.5], ['Prosecco', 100, 11], ['Glühwein', 200, 11], ['Sangria', 200, 9], ['Federweißer', 200, 9]]],
+    ['Longdrinks', 'Longdrinks und Mischen', [['Gin Tonic', 250, 8], ['Wodka Energy', 250, 7], ['Cola Korn', 250, 8], ['Fanta Korn', 250, 8], ['Whisky Cola', 250, 7], ['Cuba Libre', 250, 8], ['Wodka O', 250, 8], ['Wodka Lemon', 250, 8],
+      ['Moscow Mule', 250, 8], ['Malibu Maracuja', 250, 5], ['Jägerbomb', 150, 9], ['Whisky Cola Dose', 330, 10], ['Hard Seltzer', 330, 5]]],
+    ['Cocktails', 'Cocktails und Spritz', [['Aperol Spritz', 200, 9], ['Hugo', 200, 8], ['Lillet Wild Berry', 200, 5], ['Mojito', 250, 8], ['Caipirinha', 200, 12], ['Piña Colada', 300, 8], ['Sex on the Beach', 250, 8], ['Tequila Sunrise', 250, 8],
+      ['Espresso Martini', 150, 17], ['Whiskey Sour', 120, 17], ['Margarita', 120, 23], ['Long Island Iced Tea', 300, 12]]],
+    ['Shots', 'Shots und Likör', [['Jägermeister', 20, 35], ['Hubertus Tropfen', 20, 30], ['Korn', 20, 32], ['Wodka', 20, 40], ['Tequila', 20, 38], ['Berliner Luft', 20, 18], ['Pfeffi', 20, 18], ['Ficken', 20, 15], ['Kleiner Feigling', 20, 20],
+      ['Berentzen Apfel', 20, 18], ['Kümmerling', 20, 35], ['Sambuca', 20, 40], ['Ouzo', 20, 38], ['Baileys', 40, 17], ['Eierlikör', 40, 20]]],
+  ].map(([sprung, titel, l]) => ({ sprung, titel, getraenke: l.map(([name, ml, vol]) => ({ art: 'eigenes', name, ml, vol })) }));
+  const ANZAHL = LISTE.reduce((n, x) => n + x.getraenke.length, 0);
 
   const gramm = (ml, vol) => ml * vol / 100 * 0.8;
   const summe = drinks => drinks.reduce((s, d) => s + gramm(d.ml, d.vol), 0);
@@ -696,7 +702,7 @@ const Rechner = (() => {
     return e;
   }
 
-  return { H, R, ARTEN, LISTE, sorte, naechsteGroesse, inGlas, nenne, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
+  return { H, R, ARTEN, LISTE, ANZAHL, sorte, naechsteGroesse, inGlas, nenne, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
     lage, szenario, kipppunkte, einfluss, limitStatus, zahl, alsLokal, vonLokal, pruefeProfil, pruefeZeiten, pruefeLimit, pruefeGetraenk,
     pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, vorschlag, zeitwahl, mitSchlaf, neuerAbend, aktuell, weiter, verteile, planGetraenke, beispiel,
     gruppiere, beschreibe, gleich, nochGeplant, ganzerPlan, phase, zuFrueh, alsNacht, abendZeit, pruefeNachtrag, pruefeSchlaf, empfehlung,
@@ -967,7 +973,7 @@ if (typeof document !== 'undefined') (() => {
       if (punkt) em.dataset.ampel = v.ampel; else delete em.dataset.ampel;
       em.textContent = vorbei ? '' : drueber ? 'über Limit' : `danach ${FARBE[v.ampel]}`;
     }
-    knopfText('eigenes', 'ohne', '30 zur Auswahl');
+    knopfText('eigenes', 'ohne', `${R.ANZAHL} zur Auswahl`);
     // Limit. Bewusst ohne „noch so viel“: Das soll nicht zum Auffüllen einladen.
     $('limit-text').textContent = limit === null ? '' : limitName();
     const balken = $('limit-balken');
@@ -1145,7 +1151,7 @@ if (typeof document !== 'undefined') (() => {
     const plant = ansicht === 'vorher';
     $('g-zeit').closest('.feld').hidden = plant;
     $('eigenes-senden').textContent = plant ? 'Einplanen' : 'Eintragen';
-    $('andere-text').textContent = `Ein Tipp ${plant ? 'plant das Getränk ein' : 'trägt das Getränk ein'}. Mengen und Prozente sind üblich, nicht genau: Cocktails sind oft stärker.`;
+    $('andere-text').textContent = `Ein Tipp ${plant ? 'plant das Getränk ein' : 'trägt das Getränk ein'}. Mengen und Prozente sind üblich, nicht genau: Cocktails und Selbstgemischtes sind oft stärker.`;
     $('selbst').open = false;
     zeichneGemerkte();
     $('d-eigenes').showModal();
@@ -1159,7 +1165,15 @@ if (typeof document !== 'undefined') (() => {
     nimmEigenes({ art: 'eigenes', name: g.name, ml: g.ml, vol: g.vol, t: Date.now() });
     gesperrtBis = performance.now() + 500;
   }
-  $('andere-liste').append(...R.LISTE.flatMap(({ titel, getraenke }) => [el('h3', { class: 'abschnitt', text: titel }),
+  // Zur Gruppe springen. Danach kurz gesperrt, sonst träfe ein Doppeltipp das Getränk, das nun unter dem Finger liegt.
+  function springe(i) {
+    gesperrtBis = performance.now() + 500;
+    const h = $(`gruppe-${i}`);
+    h.scrollIntoView({ block: 'start' });
+    h.focus({ preventScroll: true });
+  }
+  $('andere-liste').append(el('div', { class: 'spruenge', role: 'group', 'aria-label': 'Zur Gruppe springen' }, ...R.LISTE.map((x, i) => el('button', { type: 'button', text: x.sprung, klick: () => springe(i) }))),
+    ...R.LISTE.flatMap(({ titel, getraenke }, i) => [el('h3', { class: 'abschnitt', id: `gruppe-${i}`, tabindex: '-1', text: titel }),
     el('ul', { class: 'sorten' }, ...getraenke.map(g => el('li', {}, el('button', { type: 'button', klick: () => tippeAndere(g) }, el('b', { text: g.name }), el('span', { text: menge(g) })))))]));
   // Gemerkte Getränke dieser Person: ein Tipp trägt sie ein
   function zeichneGemerkte() {
