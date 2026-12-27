@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -170,7 +170,8 @@
             <fieldset id="n-groesse"><legend>Größe</legend><div class="wahl" id="n-groessen"></div></fieldset>
             <div class="felder" id="n-eigenes" hidden>
             <div class="feld"><label for="n-liste">Getränk</label><div class="auswahl"><select id="n-liste"></select></div></div>
-            <div class="feldpaar">
+            <div class="felder" id="n-mass" hidden></div>
+            <div class="feldpaar" id="n-werte">
               <div class="feld"><label for="n-ml">Menge in ml</label><input id="n-ml" inputmode="decimal" aria-describedby="e-nml"><p class="fehler" id="e-nml"></p></div>
               <div class="feld"><label for="n-vol">Alkohol in Vol.-%</label><input id="n-vol" inputmode="decimal" aria-describedby="e-nvol"><p class="fehler" id="e-nvol"></p></div>
             </div>
@@ -324,7 +325,7 @@
         <p>Schlaf: <a href="https://doi.org/10.1016/j.smrv.2024.102030" rel="noopener noreferrer" target="_blank">Gardiner et al., Sleep Medicine Reviews</a>. Muskelaufbau: <a href="https://doi.org/10.1371/journal.pone.0088384" rel="noopener noreferrer" target="_blank">Parr et al. 2014, PLoS ONE</a>.</p>
       </details>
       <details><summary>Deine Daten</summary>
-        <p>Alles, was du eingibst, auch Namen, Profile und dein Rückblick, bleibt in diesem Browser. Kein Konto, kein Tracking. Deine Abende werden für den Rückblick aufgehoben, bis du sie löschst. Wenn du die Browserdaten löschst, sind sie weg. Wer dieses Gerät benutzt, kann die Profile sehen. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
+        <p>Alles, was du eingibst, auch Namen, Profile, zuletzt benutzte Getränke und dein Rückblick, bleibt in diesem Browser. Kein Konto, kein Tracking. Deine Abende werden für den Rückblick aufgehoben, bis du sie löschst. Wenn du die Browserdaten löschst, sind sie weg. Wer dieses Gerät benutzt, kann die Profile sehen. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
       </details>
       <button type="button" class="knopf gefahr breit" id="profil-loeschen" hidden></button>
       <button type="button" class="knopf gefahr breit" id="alles-loeschen">Alles löschen</button>
@@ -357,7 +358,8 @@
 
 <dialog id="d-eigenes" aria-labelledby="t-eigenes">
   <h2 id="t-eigenes" class="wort">Andere Getränke</h2>
-  <p class="klein" id="andere-text"></p>
+  <p class="klein">Tippe ein Getränk an, dann wählst du die Größe, bei Mixgetränken auch die Stärke. Die Werte sind üblich, nicht genau.</p>
+  <div id="zuletzt" hidden><p class="rubrik alkohol" id="zuletzt-text"></p><ul id="zuletzt-liste" class="sorten"></ul></div>
   <div id="gemerkt" hidden><p class="rubrik alkohol">Von dir gemerkt</p><ul id="gemerkt-liste" class="chips"></ul></div>
   <details id="selbst"><summary>Selbst angeben: ml und %</summary>
   <form id="eigenesform" class="felder" novalidate autocomplete="off">
@@ -372,6 +374,15 @@
   </details>
   <div id="andere-liste"></div>
   <div class="zwei fuss"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+</dialog>
+
+<dialog id="d-menge" aria-labelledby="t-menge">
+  <form id="mengeform" class="felder" novalidate>
+    <div><p class="rubrik alkohol" id="menge-wert"></p><h2 class="wort" id="t-menge"></h2></div>
+    <div class="felder" id="mass"></div>
+    <button type="submit" class="knopf haupt" id="menge-senden">Eintragen</button>
+    <div class="zwei"><button type="button" class="knopf" data-zu>Zurück</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+  </form>
 </dialog>
 
 <dialog id="d-zeit" aria-labelledby="t-zeit">
@@ -432,6 +443,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=16"></script>
+<script src="script.js?v=17"></script>
 </body>
 </html>

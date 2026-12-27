@@ -101,8 +101,33 @@ pruefe('Alkoholmenge je Getränk ist plausibel', ausListe.every(d => { const g =
 pruefe('Aus der Liste gespeichert und wieder gelesen', (() => { const s = stand(); ausListe.forEach(d => R.eintragen(s, { ...d, t: T0 })); const g = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: s }] })); return g.alles.personen[0].stand.drinks.every((d, i) => d.name === ausListe[i].name && d.ml === ausListe[i].ml) && !g.meldung; })());
 pruefe('Szenario rechnet mit der gewählten Größe', nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', ml: 330, mehr: 2 }, T0).g, 26.4, 1e-9) && nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', mehr: 2 }, T0).g, 40, 1e-9));
 
+aus('--- Größe und Stärke wählen');
+const nimm = n => R.ausListe(n), glas = (n, ml, vol) => ({ art: 'eigenes', name: n, ml, vol });
+pruefe('Jedes Getränk bietet ein bis vier Größen, die Vorgabe ist dabei', ausListe.every(d => d.groessen.length >= 1 && d.groessen.length <= 4 && d.groessen.includes(d.ml) && d.groessen.every((x, i, l) => !i || x > l[i - 1])));
+pruefe('Überall gibt es etwas zu wählen', ausListe.every(d => d.groessen.length > 1 || R.staerken(d).length));
+pruefe('Fanta Korn: 5, 8 oder 16 %, etwa 4, 6 oder 13 cl Korn', JSON.stringify(R.staerken(nimm('Fanta Korn'))) === '[["schwach",5],["normal",8],["stark",16]]' && [5, 8, 16].map(v => R.schnapsCl(nimm('Fanta Korn'), 250, v)).join() === '4,6,13', JSON.stringify(R.staerken(nimm('Fanta Korn'))));
+pruefe('Fertige Getränke haben keine Stärke', ['Pils', 'Rotwein', 'Whisky Cola Dose', 'Hard Seltzer', 'Hubertus Tropfen', 'Aperol Spritz'].every(n => !R.staerken(nimm(n)).length) && !R.staerken(null).length && !R.staerken(undefined).length);
+const misch = ausListe.filter(d => R.staerken(d).length);
+pruefe('schwach < normal < stark, höchstens halb Schnaps', misch.length === 17 && misch.every(d => (([a, b, c]) => a[1] < b[1] && b[1] < c[1] && b[1] === d.vol && c[1] <= d.mix.prozent / 2)(R.staerken(d))), misch.map(d => d.name + ' ' + R.staerken(d).map(x => x[1]).join('/')).join(', '));
+pruefe('Jede Auswahl ist ein gültiges Getränk', ausListe.every(d => d.groessen.every(ml => [d.vol, ...R.staerken(d).map(x => x[1])].every(v => R.pruefeGetraenk({ ml: String(ml), vol: String(v).replace('.', ',') }).ok))));
+pruefe('Name nennt nur, was abweicht', [[250, 8], [400, 8], [250, 16], [400, 5], [250, 11]].map(([ml, v]) => R.nenne(glas('Fanta Korn', ml, v))).join('|') === 'Fanta Korn|Fanta Korn 0,4 l|Fanta Korn stark|Fanta Korn 0,4 l schwach|Fanta Korn 11 %', R.nenne(glas('Fanta Korn', 400, 5)));
+pruefe('Eigene Getränke heißen wie bisher', R.nenne(glas('Bowle', 300, 6)) === 'Bowle' && R.nenne(glas('', 300, 6)) === '0,3 l mit 6 %');
+pruefe('Zwei Stärken bleiben unterscheidbar, andere Getränke stören nicht', R.beschreibe([glas('Fanta Korn', 250, 8), glas('Fanta Korn', 250, 16), glas('Pils', 300, 4.9)]) === '1 × Fanta Korn 0,25 l, 1 × Fanta Korn 0,25 l stark, 1 × Pils', R.beschreibe([glas('Fanta Korn', 250, 8), glas('Fanta Korn', 250, 16), glas('Pils', 300, 4.9)]));
+
+aus('--- Zuletzt benutzt');
+const zul = l => l.reduce((a, [n, ml, vol]) => R.merkeZuletzt(a, { name: n, ml, vol }), []), namen = l => l.map(x => `${x.name} ${x.ml}`).join(', ');
+pruefe('Neuestes zuerst, Wiederholtes rückt nach vorn', namen(zul([['Pils', 300, 4.9], ['Fanta Korn', 250, 8], ['Pils', 300, 4.9]])) === 'Pils 300, Fanta Korn 250');
+pruefe('Andere Größe oder Stärke ist ein eigener Eintrag', zul([['Fanta Korn', 250, 8], ['Fanta Korn', 400, 8], ['Fanta Korn', 250, 16]]).length === 3);
+const acht = zul(Array.from({ length: 11 }, (_, i) => ['G' + i, 100 + i, 5]));
+pruefe('Höchstens 8 gespeichert, 4 gezeigt', acht.length === 8 && namen(R.zeigeZuletzt(acht, [])) === 'G10 110, G9 109, G8 108, G7 107');
+pruefe('Dauerhaft Gemerktes steht nicht doppelt da', namen(R.zeigeZuletzt(acht, [{ name: 'G10', ml: 110, vol: 5 }, { name: 'G9', ml: 200, vol: 5 }])) === 'G9 109, G8 108, G7 107, G6 106');
+const leseZ = z => R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ id: 1, name: 'A', getraenke: [], ...(z === undefined ? {} : { zuletzt: z }), stand: null }] }));
+pruefe('Alte Daten ohne „Zuletzt benutzt“ bleiben lesbar', leseZ(undefined).alles.personen[0].zuletzt.length === 0 && !leseZ(undefined).meldung);
+pruefe('Kaputtes wird verworfen, Reihenfolge bleibt', [null, 5, 'x', {}].every(z => leseZ(z).alles.personen[0].zuletzt.length === 0) &&
+  namen(leseZ([{ name: 'A', ml: 300, vol: 5 }, null, { name: 'X', ml: -1, vol: 5 }, { name: 7, ml: 200, vol: 5 }, { name: 'A', ml: 300, vol: 5 }, { name: 'B', ml: 40, vol: 40 }]).alles.personen[0].zuletzt) === 'A 300,  200, B 40', namen(leseZ([{ name: 'A', ml: 300, vol: 5 }, { name: 7, ml: 200, vol: 5 }]).alles.personen[0].zuletzt));
+
 aus('--- Profile');
-const zweiP = { v: 2, aktiv: 2, personen: [{ id: 1, name: 'Sam', getraenke: [{ name: 'Radler', ml: 500, vol: 2.5 }], groessen: { bier: 330 }, stand: stand(), abende: [] }, { id: 2, name: 'Kim', getraenke: [], groessen: {}, stand: { ...stand(), limit: 20 }, abende: [] }] };
+const zweiP = { v: 2, aktiv: 2, personen: [{ id: 1, name: 'Sam', getraenke: [{ name: 'Radler', ml: 500, vol: 2.5 }], zuletzt: [{ name: 'Fanta Korn', ml: 400, vol: 16 }, { name: '', ml: 300, vol: 6 }], groessen: { bier: 330 }, stand: stand(), abende: [] }, { id: 2, name: 'Kim', getraenke: [], zuletzt: [], groessen: {}, stand: { ...stand(), limit: 20 }, abende: [] }] };
 const gel = R.lesen(JSON.stringify(zweiP));
 pruefe('Zwei Profile verlustfrei gespeichert', JSON.stringify(gel.alles) === JSON.stringify(zweiP) && !gel.meldung);
 const einsKaputt = R.lesen(JSON.stringify({ ...zweiP, personen: [{ ...zweiP.personen[0], stand: { v: 1 } }, zweiP.personen[1]] }));

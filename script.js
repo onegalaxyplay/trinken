@@ -14,21 +14,33 @@ const Rechner = (() => {
     wein: { name: 'Wein', ml: 200, vol: 12, groessen: [100, 200] },
     shot: { name: 'Shot', ml: 40, vol: 40, groessen: [20, 40] },
   };
-  // Gängige Getränke unter „Andere“, je Gruppe [Name, ml, Vol.-%]. Mixgetränke nach üblichen Rezepten, als
-  // fertiges Glas gerechnet (Gin Tonic: 5 cl mit 40 % auf 250 ml sind 8 %, Fanta Korn: 6 cl mit 32 % ebenso)
-  // und eher zu stark als zu schwach. sprung: kurzer Name für die Sprungknöpfe über der Liste.
+  // Gängige Getränke unter „Andere“, je Gruppe [Name, ml, Vol.-%, Größen, Schnaps, dessen Vol.-%]. ml und Vol.-% sind
+  // die Vorgabe. Mixgetränke nach üblichen Rezepten, als fertiges Glas gerechnet (Gin Tonic: 5 cl mit 40 % auf 250 ml
+  // sind 8 %, Fanta Korn: 6 cl mit 32 % ebenso) und eher zu stark als zu schwach. Nur wo ein Schnaps steht, gibt es
+  // „schwach“ und „stark“. stark: das Wievielfache der Vorgabe, höchstens aber halb Schnaps.
+  // sprung: kurzer Name für die Sprungknöpfe über der Liste.
   const LISTE = [
-    ['Bier', 'Bier und Cider', [['Pils', 300, 4.9], ['Helles', 500, 5], ['Weizen', 500, 5.4], ['Radler', 500, 2.5], ['Kölsch', 200, 4.8], ['Altbier', 200, 4.8], ['Bockbier', 500, 7], ['Maß Bier', 1000, 6], ['Desperados', 330, 5.9],
-      ['Cider', 330, 4.5], ['Apfelwein', 300, 6]]],
-    ['Wein', 'Wein und Sekt', [['Weißwein', 200, 12], ['Rotwein', 200, 13], ['Rosé', 200, 12], ['Weinschorle', 250, 6], ['Sekt', 100, 11.5], ['Prosecco', 100, 11], ['Glühwein', 200, 11], ['Sangria', 200, 9], ['Federweißer', 200, 9]]],
-    ['Longdrinks', 'Longdrinks und Mischen', [['Gin Tonic', 250, 8], ['Wodka Energy', 250, 7], ['Cola Korn', 250, 8], ['Fanta Korn', 250, 8], ['Whisky Cola', 250, 7], ['Cuba Libre', 250, 8], ['Wodka O', 250, 8], ['Wodka Lemon', 250, 8],
-      ['Moscow Mule', 250, 8], ['Malibu Maracuja', 250, 5], ['Jägerbomb', 150, 9], ['Whisky Cola Dose', 330, 10], ['Hard Seltzer', 330, 5]]],
-    ['Cocktails', 'Cocktails und Spritz', [['Aperol Spritz', 200, 9], ['Hugo', 200, 8], ['Lillet Wild Berry', 200, 5], ['Mojito', 250, 8], ['Caipirinha', 200, 12], ['Piña Colada', 300, 8], ['Sex on the Beach', 250, 8], ['Tequila Sunrise', 250, 8],
-      ['Espresso Martini', 150, 17], ['Whiskey Sour', 120, 17], ['Margarita', 120, 23], ['Long Island Iced Tea', 300, 12]]],
-    ['Shots', 'Shots und Likör', [['Jägermeister', 20, 35], ['Hubertus Tropfen', 20, 30], ['Korn', 20, 32], ['Wodka', 20, 40], ['Tequila', 20, 38], ['Berliner Luft', 20, 18], ['Pfeffi', 20, 18], ['Ficken', 20, 15], ['Kleiner Feigling', 20, 20],
-      ['Berentzen Apfel', 20, 18], ['Kümmerling', 20, 35], ['Sambuca', 20, 40], ['Ouzo', 20, 38], ['Baileys', 40, 17], ['Eierlikör', 40, 20]]],
-  ].map(([sprung, titel, l]) => ({ sprung, titel, getraenke: l.map(([name, ml, vol]) => ({ art: 'eigenes', name, ml, vol })) }));
+    ['Bier', 'Bier und Cider', [330, 500], 0, [['Pils', 300, 4.9, [300, 330, 500]], ['Helles', 500, 5], ['Weizen', 500, 5.4, [300, 500]], ['Radler', 500, 2.5], ['Kölsch', 200, 4.8, [200, 330, 500]], ['Altbier', 200, 4.8, [200, 330, 500]],
+      ['Bockbier', 500, 7], ['Maß Bier', 1000, 6, [500, 1000]], ['Desperados', 330, 5.9], ['Cider', 330, 4.5], ['Apfelwein', 300, 6, [250, 300, 500]]]],
+    ['Wein', 'Wein und Sekt', [100, 200, 250], 0, [['Weißwein', 200, 12], ['Rotwein', 200, 13], ['Rosé', 200, 12], ['Weinschorle', 250, 6, [250, 500]], ['Sekt', 100, 11.5, [100, 200]], ['Prosecco', 100, 11, [100, 200]],
+      ['Glühwein', 200, 11, [200, 300]], ['Sangria', 200, 9, [200, 300]], ['Federweißer', 200, 9, [200, 300]]]],
+    ['Longdrinks', 'Longdrinks und Mischen', [250, 300, 400, 500], 2, [['Gin Tonic', 250, 8, , 'Gin', 40], ['Wodka Energy', 250, 7, , 'Wodka', 40], ['Cola Korn', 250, 8, , 'Korn', 32], ['Fanta Korn', 250, 8, , 'Korn', 32],
+      ['Whisky Cola', 250, 7, , 'Whisky', 40], ['Cuba Libre', 250, 8, , 'Rum', 40], ['Wodka O', 250, 8, , 'Wodka', 40], ['Wodka Lemon', 250, 8, , 'Wodka', 40], ['Moscow Mule', 250, 8, , 'Wodka', 40],
+      ['Malibu Maracuja', 250, 5, , 'Malibu', 21], ['Jägerbomb', 150, 9, [150], 'Jägermeister', 35], ['Whisky Cola Dose', 330, 10, [250, 330]], ['Hard Seltzer', 330, 5, [250, 330]]]],
+    ['Cocktails', 'Cocktails und Spritz', [250, 300, 400], 1.5, [['Aperol Spritz', 200, 9, [200, 300, 400]], ['Hugo', 200, 8, [200, 300, 400]], ['Lillet Wild Berry', 200, 5, [200, 300, 400]], ['Mojito', 250, 8, , 'Rum', 40],
+      ['Caipirinha', 200, 12, [200, 300, 400], 'Cachaça', 40], ['Piña Colada', 300, 8, , 'Rum', 40], ['Sex on the Beach', 250, 8, , 'Schnaps', 40], ['Tequila Sunrise', 250, 8, , 'Tequila', 38],
+      ['Espresso Martini', 150, 17, [100, 150]], ['Whiskey Sour', 120, 17, [120, 200]], ['Margarita', 120, 23, [120, 200]], ['Long Island Iced Tea', 300, 12, , 'Schnaps', 40]]],
+    ['Shots', 'Shots und Likör', [20, 40], 0, [['Jägermeister', 20, 35], ['Hubertus Tropfen', 20, 30], ['Korn', 20, 32], ['Wodka', 20, 40], ['Tequila', 20, 38], ['Berliner Luft', 20, 18], ['Pfeffi', 20, 18], ['Ficken', 20, 15],
+      ['Kleiner Feigling', 20, 20], ['Berentzen Apfel', 20, 18], ['Kümmerling', 20, 35], ['Sambuca', 20, 40], ['Ouzo', 20, 38], ['Baileys', 40, 17], ['Eierlikör', 40, 20]]],
+  ].map(([sprung, titel, ueblich, stark, l]) => ({ sprung, titel, getraenke: l.map(([name, ml, vol, groessen = ueblich, schnaps, prozent]) =>
+    ({ art: 'eigenes', name, ml, vol, groessen, mix: schnaps ? { schnaps, prozent, stark } : null })) }));
   const ANZAHL = LISTE.reduce((n, x) => n + x.getraenke.length, 0);
+  const NACH_NAME = new Map(LISTE.flatMap(x => x.getraenke).map(g => [g.name, g]));
+  const ausListe = name => NACH_NAME.get(name) || null;
+  // Wie stark gemischt? [[Wort, Vol.-%]], leer bei Getränken, die fertig aus der Flasche kommen
+  const staerken = g => g?.mix ? [['schwach', Math.round(g.vol * 0.6)], ['normal', g.vol], ['stark', Math.min(Math.round(g.vol * g.mix.stark), Math.floor(g.mix.prozent / 2))]] : [];
+  // So viel Schnaps steckt dafür im Glas, in cl
+  const schnapsCl = (g, ml, vol) => Math.round(ml * vol / g.mix.prozent / 10);
 
   const gramm = (ml, vol) => ml * vol / 100 * 0.8;
   const summe = drinks => drinks.reduce((s, d) => s + gramm(d.ml, d.vol), 0);
@@ -296,7 +308,7 @@ const Rechner = (() => {
     befinden: ['gut', 'matt', 'uebel'].includes(m.befinden) ? m.befinden : null,
   };
   const benannt = d => sauber(d.name, 24) && !ARTEN[d.art] ? { name: sauber(d.name, 24) } : {};
-  const neuePerson = id => ({ id, name: '', getraenke: [], groessen: {}, stand: null, abende: [] });
+  const neuePerson = id => ({ id, name: '', getraenke: [], zuletzt: [], groessen: {}, stand: null, abende: [] });
   // Zuletzt gewählte Größe je Sorte, { bier: 330 }. Fehlt eine, gilt die Vorgabe.
   const leseGroessen = g => Object.fromEntries(Object.entries(ARTEN).filter(([art, a]) => a.groessen.includes(g?.[art])).map(([art]) => [art, g[art]]));
   const sorte = (art, groessen) => ({ art, ml: groessen?.[art] || ARTEN[art].ml, vol: ARTEN[art].vol });
@@ -322,6 +334,8 @@ const Rechner = (() => {
       for (const g of Array.isArray(p.getraenke) ? p.getraenke : []) {
         if (g && sauber(g.name, 24) && istZahl(g.ml, 1, 2000) && istZahl(g.vol, 0.0001, 96)) pers.getraenke.push({ name: sauber(g.name, 24), ml: g.ml, vol: g.vol });
       }
+      pers.zuletzt = (Array.isArray(p.zuletzt) ? p.zuletzt : []).filter(g => g && istZahl(g.ml, 1, 2000) && istZahl(g.vol, 0.0001, 96))
+        .reduceRight((l, g) => merkeZuletzt(l, g), []);
       if (p.stand !== null && p.stand !== undefined) {
         const r = leseAbend(p.stand);
         pers.stand = r.stand;
@@ -345,6 +359,14 @@ const Rechner = (() => {
     const n = sauber(d.name, 24);
     return n ? [...liste.filter(g => g.name.toLowerCase() !== n.toLowerCase()), { name: n, ml: d.ml, vol: d.vol }].slice(-12) : liste;
   }
+  // Zuletzt benutzt: neuestes zuerst. Andere Größe oder Stärke ist ein eigener Eintrag.
+  const gleicheSorte = (a, b) => a.ml === b.ml && a.vol === b.vol && (a.name || '') === (b.name || '');
+  function merkeZuletzt(liste, d) {
+    const g = { name: sauber(d.name, 24), ml: d.ml, vol: d.vol };
+    return [g, ...liste.filter(x => !gleicheSorte(x, g))].slice(0, 8);
+  }
+  // Was dauerhaft gemerkt ist, steht dort schon
+  const zeigeZuletzt = (liste, gemerkt) => liste.filter(x => !gemerkt.some(g => gleicheSorte(x, g))).slice(0, 4);
 
   // Zeiten für einen neuen Abend, mit den Uhrzeiten vom letzten Mal als Gewohnheit
   function vorschlag(jetzt, letzter) {
@@ -419,8 +441,14 @@ const Rechner = (() => {
 
   // „0,33 l“, „4 cl“, nur krumme Mengen in ml
   const inGlas = ml => ml % 10 ? `${zf(ml, ml % 1 ? 1 : 0)} ml` : ml < 100 ? `${ml / 10} cl` : `${(ml / 1000).toLocaleString('de-DE')} l`;
-  // Die Größe steht nur dabei, wenn sie von der Vorgabe abweicht (oder wenn genau: true)
-  const nenne = (d, genau) => ARTEN[d.art] ? ARTEN[d.art].name + (genau || d.ml !== ARTEN[d.art].ml ? ` ${inGlas(d.ml)}` : '') : d.name || `${inGlas(d.ml)} mit ${d.vol.toLocaleString('de-DE')} %`;
+  // Größe und Stärke stehen nur dabei, wenn sie von der Vorgabe abweichen (Größe auch, wenn genau: true)
+  function nenne(d, genau) {
+    if (ARTEN[d.art]) return ARTEN[d.art].name + (genau || d.ml !== ARTEN[d.art].ml ? ` ${inGlas(d.ml)}` : '');
+    const prozent = `${d.vol.toLocaleString('de-DE')} %`;
+    if (!d.name) return `${inGlas(d.ml)} mit ${prozent}`;
+    const g = ausListe(d.name), wort = staerken(g).find(x => x[1] === d.vol)?.[0];
+    return [d.name, (genau || (g && d.ml !== g.ml)) && inGlas(d.ml), (g ? d.vol !== g.vol : genau) && (wort || prozent)].filter(Boolean).join(' ');
+  }
   // Gleiche Getränke zusammenfassen: [{ d, n, name }]
   function gruppiere(liste) {
     const g = new Map();
@@ -430,7 +458,7 @@ const Rechner = (() => {
     }
     // Zwei Größen derselben Sorte: dann steht sie bei beiden
     const l = [...g.values()];
-    return l.map(x => ({ ...x, name: nenne(x.d, l.some(y => y !== x && y.d.art === x.d.art)) }));
+    return l.map(x => ({ ...x, name: nenne(x.d, l.some(y => y !== x && y.d.art === x.d.art && (y.d.name || '') === (x.d.name || ''))) }));
   }
   const beschreibe = liste => gruppiere(liste).map(g => `${g.n} × ${g.name}`).join(', ');
 
@@ -702,9 +730,9 @@ const Rechner = (() => {
     return e;
   }
 
-  return { H, R, ARTEN, LISTE, ANZAHL, sorte, naechsteGroesse, inGlas, nenne, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
+  return { H, R, ARTEN, LISTE, ANZAHL, ausListe, staerken, schnapsCl, sorte, naechsteGroesse, inGlas, nenne, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
     lage, szenario, kipppunkte, einfluss, limitStatus, zahl, alsLokal, vonLokal, pruefeProfil, pruefeZeiten, pruefeLimit, pruefeGetraenk,
-    pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, vorschlag, zeitwahl, mitSchlaf, neuerAbend, aktuell, weiter, verteile, planGetraenke, beispiel,
+    pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, merkeZuletzt, zeigeZuletzt, vorschlag, zeitwahl, mitSchlaf, neuerAbend, aktuell, weiter, verteile, planGetraenke, beispiel,
     gruppiere, beschreibe, gleich, nochGeplant, ganzerPlan, phase, zuFrueh, alsNacht, abendZeit, pruefeNachtrag, pruefeSchlaf, empfehlung,
     tagVon, merkeAbend, beginnVon, istVon, abendId, schonDa, pruefeLauf, proKg, gruppen, vergleich, erfahrung, offenesTraining,
     nachtragen, eintragen, entfernen, zeitAendern, zurueck, zf };
@@ -795,7 +823,8 @@ if (typeof document !== 'undefined') (() => {
   const tagUhr = t => `${new Date(t).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}, ${uhr(t)} Uhr`;
   const name = d => ARTEN[d.art] || d.name ? R.nenne(d) : 'Eigenes';
   const menge = d => `${R.inGlas(d.ml)}, ${d.vol.toLocaleString('de-DE')} %`;
-  const voll = d => `${ARTEN[d.art]?.name || name(d)}, ${menge(d)}`;
+  const kurzname = d => ARTEN[d.art]?.name || d.name || 'Eigenes';      // ohne Größe und Stärke
+  const voll = d => `${kurzname(d)}, ${menge(d)}`;
   // Bier, Wein oder Shot in der zuletzt gewählten Größe
   const sorte = art => R.sorte(art, person().groessen);
   const marke = (a, kurz) => el('span', { class: 'marke', 'data-ampel': a, text: kurz ? FARBE[a] : `${FARBE[a]}: ${AMPEL[a]}` });
@@ -1006,7 +1035,7 @@ if (typeof document !== 'undefined') (() => {
         if (limit !== null && v.g > limit + 1e-9) zusatz.push('über deinem Limit');
         if (v.vorAbbau >= 2 - 1e-9) zusatz.push('Vergiftungsgefahr');
         return el('li', {},
-          el('div', { class: 'kopfzeile' }, el('b', { text: k.art === 'eigenes' ? `+ 1 ${name(k)} (${menge(k)})` : `+ 1 ${R.nenne(k, true)}` }), marke(v.ampel, true)),
+          el('div', { class: 'kopfzeile' }, el('b', { text: k.art === 'eigenes' ? `+ 1 ${kurzname(k)} (${menge(k)})` : `+ 1 ${R.nenne(k, true)}` }), marke(v.ampel, true)),
           el('p', { class: 'klein', text: [`Restalkohol ${spanne(v.unten, v.oben)}`, R.proKg(v.gkg), ...zusatz].join(' · ') }));
       }));
     }
@@ -1042,7 +1071,7 @@ if (typeof document !== 'undefined') (() => {
   function zeichneListe() {
     const sortiert = [...stand.drinks].sort((a, b) => a.t - b.t || a.id - b.id);
     for (const ziel of ['liste', 'm-liste']) setzeMeldung($(ziel), JSON.stringify(sortiert), () => sortiert.map(d => el('li', {},
-      el('button', { type: 'button', class: 'pille', text: `${name(d)}${d.art === 'eigenes' ? ` ${menge(d)}` : ''}, ${uhr(d.t)}`, 'aria-label': `${voll(d)}, ${tagUhr(d.t)}. Ändern oder entfernen`, klick: () => zeitDialog(d.id) }))));
+      el('button', { type: 'button', class: 'pille', text: `${d.art === 'eigenes' ? `${kurzname(d)} ${menge(d)}` : name(d)}, ${uhr(d.t)}`, 'aria-label': `${voll(d)}, ${tagUhr(d.t)}. Ändern oder entfernen`, klick: () => zeitDialog(d.id) }))));
     $('liste-titel').textContent = `Eingetragen (${sortiert.length})`;
     $('liste-hilfe').textContent = sortiert.length
       ? 'Tippe ein Getränk an, um die Uhrzeit zu ändern oder es zu entfernen.'
@@ -1057,6 +1086,8 @@ if (typeof document !== 'undefined') (() => {
     if (text) kurzinfo(text, true);
     return true;
   }
+  // Für „Zuletzt benutzt“. Bier, Wein und Shot haben ihren eigenen Knopf.
+  const benutzt = d => { if (!ARTEN[d.art]) person().zuletzt = R.merkeZuletzt(person().zuletzt, d); };
   // jetzt: gerade angetippt, ohne eigene Uhrzeit
   function trinken(d, jetzt = true) {
     // Mit dem ersten Getränk beginnt der Abend. Ab dann lässt sich das Limit nur noch senken.
@@ -1068,6 +1099,7 @@ if (typeof document !== 'undefined') (() => {
       if (stand !== alt) neueZeit = ` Dein Training liegt jetzt auf ${tagUhr(stand.plan.training)}.`;
       if (!stand.laeuft) { stand.laeuft = true; stand.beginn = Math.min(Date.now(), d.t); }
       id = R.eintragen(stand, d, stand.seit !== alt.seit ? { plan: alt.plan, morgen: alt.morgen, seit: alt.seit ?? null } : null);
+      benutzt(d);
     };
     // Ein Getränk zählt auch, wenn der alte Abend inzwischen vorbei ist
     if (!aendern(los, '', () => { if (auffrischen() && stand) return true; zeigePassend(); return false; })) return;
@@ -1151,8 +1183,9 @@ if (typeof document !== 'undefined') (() => {
     const plant = ansicht === 'vorher';
     $('g-zeit').closest('.feld').hidden = plant;
     $('eigenes-senden').textContent = plant ? 'Einplanen' : 'Eintragen';
-    $('andere-text').textContent = `Ein Tipp ${plant ? 'plant das Getränk ein' : 'trägt das Getränk ein'}. Mengen und Prozente sind üblich, nicht genau: Cocktails und Selbstgemischtes sind oft stärker.`;
+    $('zuletzt-text').textContent = `Zuletzt benutzt: ein Tipp ${plant ? 'plant' : 'trägt'} sofort ein`;
     $('selbst').open = false;
+    zeichneZuletzt();
     zeichneGemerkte();
     $('d-eigenes').showModal();
     $('d-eigenes').scrollTop = 0;
@@ -1165,6 +1198,58 @@ if (typeof document !== 'undefined') (() => {
     nimmEigenes({ art: 'eigenes', name: g.name, ml: g.ml, vol: g.vol, t: Date.now() });
     gesperrtBis = performance.now() + 500;
   }
+  /* Größe und Stärke wählen, für den Dialog und fürs Nachtragen. box braucht eine id. */
+  function zeichneMass(box, g) {
+    const reihe = (titel, feld, l, wahl) => l.length > 1 && el('fieldset', {}, el('legend', { text: titel }), el('div', { class: 'wahl eng' }, ...l.map(([wert, ...text]) => el('label', {},
+      el('input', { type: 'radio', name: `${box.id}-${feld}`, value: wert, checked: wert === wahl }), el('span', {}, ...text.map((t, i) => el(i ? 'small' : 'b', { text: t })))))));
+    box.replaceChildren(...[reihe('Größe', 'ml', g.groessen.map(ml => [ml, R.inGlas(ml)]), g.ml),
+      reihe('Wie stark gemischt?', 'vol', R.staerken(g).map(([wort, vol]) => [vol, wort, `${vol} %`]), g.vol),
+      g.mix && el('p', { class: 'klein', role: 'status' })].filter(Boolean));
+    schreibeMass(box, g);
+  }
+  const mass = (box, g) => { const w = feld => +(box.querySelector(`[name=${box.id}-${feld}]:checked`)?.value ?? g[feld]); return { ml: w('ml'), vol: w('vol') }; };
+  function schreibeMass(box, g) {
+    const { ml, vol } = mass(box, g), p = box.querySelector('[role=status]');
+    if (p) p.textContent = `Das sind etwa ${R.schnapsCl(g, ml, vol)} cl ${g.mix.schnaps} im Glas. Im Zweifel „stark“ wählen, das rechnet vorsichtiger.`;
+  }
+
+  // Ein Getränk aus der Liste: erst Größe und Stärke, dann eintragen
+  let gewaehlt = null;
+  function schreibeMenge() {
+    const m = mass($('mass'), gewaehlt);
+    schreibeMass($('mass'), gewaehlt);
+    $('menge-wert').textContent = `${menge(m)}, ${g0(R.gramm(m.ml, m.vol))} Alkohol`;
+  }
+  function waehle(g) {
+    if (performance.now() < gesperrtBis) return;
+    gesperrtBis = performance.now() + 500;
+    gewaehlt = g;
+    $('t-menge').textContent = g.name;
+    zeichneMass($('mass'), g);
+    schreibeMenge();
+    $('menge-senden').textContent = ansicht === 'vorher' ? 'Einplanen' : 'Eintragen';
+    $('d-menge').showModal();
+    $('d-menge').scrollTop = 0;
+    $('mass').querySelector(':checked')?.focus({ preventScroll: true });
+  }
+  $('mass').addEventListener('change', schreibeMenge);
+  // Der zweite Tipp eines Doppeltipps soll hier nichts verstellen. Der Notfall-Knopf geht immer.
+  $('d-menge').addEventListener('click', e => {
+    if (performance.now() < gesperrtBis && !e.target.closest('[data-notfall]')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  $('mengeform').addEventListener('submit', e => {
+    e.preventDefault();
+    if (performance.now() < gesperrtBis) return;
+    $('d-menge').close();
+    tippeAndere({ name: gewaehlt.name, ...mass($('mass'), gewaehlt) });
+  });
+
+  const sortenKnopf = (g, klick) => el('li', {}, el('button', { type: 'button', klick }, el('b', { text: kurzname(g) }), el('span', { text: menge(g) })));
+  function zeichneZuletzt() {
+    const l = R.zeigeZuletzt(person().zuletzt, person().getraenke);
+    $('zuletzt').hidden = !l.length;
+    $('zuletzt-liste').replaceChildren(...l.map(g => sortenKnopf(g, () => tippeAndere(g))));
+  }
   // Zur Gruppe springen. Danach kurz gesperrt, sonst träfe ein Doppeltipp das Getränk, das nun unter dem Finger liegt.
   function springe(i) {
     gesperrtBis = performance.now() + 500;
@@ -1173,8 +1258,8 @@ if (typeof document !== 'undefined') (() => {
     h.focus({ preventScroll: true });
   }
   $('andere-liste').append(el('div', { class: 'spruenge', role: 'group', 'aria-label': 'Zur Gruppe springen' }, ...R.LISTE.map((x, i) => el('button', { type: 'button', text: x.sprung, klick: () => springe(i) }))),
-    ...R.LISTE.flatMap(({ titel, getraenke }, i) => [el('h3', { class: 'abschnitt', id: `gruppe-${i}`, tabindex: '-1', text: titel }),
-    el('ul', { class: 'sorten' }, ...getraenke.map(g => el('li', {}, el('button', { type: 'button', klick: () => tippeAndere(g) }, el('b', { text: g.name }), el('span', { text: menge(g) })))))]));
+    ...R.LISTE.flatMap((x, i) => [el('h3', { class: 'abschnitt', id: `gruppe-${i}`, tabindex: '-1', text: x.titel }),
+    el('ul', { class: 'sorten' }, ...x.getraenke.map(g => sortenKnopf(g, () => waehle(g))))]));
   // Gemerkte Getränke dieser Person: ein Tipp trägt sie ein
   function zeichneGemerkte() {
     const l = person().getraenke;
@@ -1205,7 +1290,7 @@ if (typeof document !== 'undefined') (() => {
     const d = stand.drinks.find(x => x.id === id);
     if (!d) return;
     zeitId = id;
-    $('t-zeit').textContent = ARTEN[d.art]?.name || name(d);
+    $('t-zeit').textContent = kurzname(d);
     $('zeit-menge').textContent = `${menge(d)}, ${g0(R.gramm(d.ml, d.vol))} Alkohol`;
     $('z-zeit').value = zeitAlt = R.alsLokal(d.t);
     fehler('z-zeit', 'e-zeit');
@@ -1383,7 +1468,7 @@ if (typeof document !== 'undefined') (() => {
       gr.x = (x(gr.ds[0].t) + x(gr.ds.at(-1).t)) / 2;
       const { ds } = gr, gedacht = bild.gedacht || !!ds[0].gedacht, eins = ds.length === 1, gleich = ds.every(q => q.art === ds[0].art);
       // Neben schon Getrunkenem steht nur „geplant“, keine Zahl: Das soll keine Restmenge sein
-      const titel = gedacht && !bild.gedacht ? 'geplant' : eins ? name(ds[0]) : gleich && ds[0].art !== 'eigenes' ? `${ds.length} × ${ds.every(q => q.ml === ds[0].ml) ? name(ds[0]) : ARTEN[ds[0].art].name}` : `${ds.length} Getränke`;
+      const titel = gedacht && !bild.gedacht ? 'geplant' : eins ? (ds[0].art === 'eigenes' ? kurzname(ds[0]) : name(ds[0])) : gleich && ds[0].art !== 'eigenes' ? `${ds.length} × ${ds.every(q => q.ml === ds[0].ml) ? name(ds[0]) : ARTEN[ds[0].art].name}` : `${ds.length} Getränke`;
       const unterzeile = gedacht ? '' : eins || uhr(ds[0].t) === uhr(ds.at(-1).t) ? uhr(ds[0].t) : `${uhr(ds[0].t)} bis ${uhr(ds.at(-1).t)}`;
       const klick = gedacht ? null : eins ? () => zeitDialog(ds[0].id)
         : () => { const l = ansicht === 'morgen' ? 'm-liste' : 'liste'; $('d-liste').open = true; $(l).scrollIntoView({ block: 'center', behavior: 'smooth' }); $(l).querySelector('button')?.focus({ preventScroll: true }); };
@@ -1467,6 +1552,7 @@ if (typeof document !== 'undefined') (() => {
     if (l.length >= 30) return;
     document.querySelector('[name=basis][value=plan]').checked = true;
     stand.vorhaben = [...l, { art: d.art, ml: d.ml, vol: d.vol, ...(d.name ? { name: d.name } : {}) }];
+    benutzt(d);
     sichern();
     zeichnen();
     if (document.activeElement?.disabled) $('geplant').querySelector('button')?.focus({ preventScroll: true });
@@ -1844,38 +1930,57 @@ if (typeof document !== 'undefined') (() => {
   // Größe oder Liste passend zur Sorte. Vorgewählt ist die Größe vom letzten Mal.
   let nachFuer = '';
   function zeichneNachtrag() {
-    const art = nachSorte(), eigenes = art === 'eigenes', key = `${wer} ${art} ${eigenes ? JSON.stringify(person().getraenke) : sorte(art).ml}`;
+    const art = nachSorte(), eigenes = art === 'eigenes', key = `${wer} ${art} ${eigenes ? JSON.stringify([person().zuletzt, person().getraenke]) : sorte(art).ml}`;
     $('n-eigenes').hidden = !eigenes;
     $('n-groesse').hidden = eigenes;
     if (nachFuer === key) return;
+    const schon = nachFuer.startsWith(`${wer} eigenes `), alt = schon ? $('n-liste').value : '';
     nachFuer = key;
     if (!eigenes) $('n-groessen').replaceChildren(...ARTEN[art].groessen.map(ml => el('label', {},
       el('input', { type: 'radio', name: 'ngroesse', value: ml, checked: ml === sorte(art).ml }), el('span', { text: R.inGlas(ml) }))));
     else {
-      const eintrag = g => el('option', { value: JSON.stringify([g.name, g.ml, g.vol]), text: `${g.name}, ${menge(g)}` });
-      const gruppe = (label, l) => l.length > 0 && el('optgroup', { label }, ...l.map(eintrag));
-      $('n-liste').replaceChildren(...[el('option', { value: '', text: 'Selbst angeben' }), gruppe('Von dir gemerkt', person().getraenke),
-        ...R.LISTE.map(x => gruppe(x.titel, x.getraenke))].filter(Boolean));
+      // Aus der Liste steht nur da, was fest ist: Größe und Stärke werden darunter gewählt
+      const gruppe = (label, l, wert) => l.length > 0 && el('optgroup', { label }, ...l.map(g => el('option', { value: wert(g), text: !g.groessen ? `${kurzname(g)}, ${menge(g)}` : g.mix ? g.name : `${g.name}, ${g.vol.toLocaleString('de-DE')} %` })));
+      const fest = g => JSON.stringify([g.name, g.ml, g.vol]);
+      $('n-liste').replaceChildren(...[el('option', { value: '', text: 'Selbst angeben' }), gruppe('Zuletzt benutzt', R.zeigeZuletzt(person().zuletzt, person().getraenke), fest),
+        gruppe('Von dir gemerkt', person().getraenke, fest), ...R.LISTE.map(x => gruppe(x.titel, x.getraenke, g => g.name))].filter(Boolean));
+      $('n-liste').value = alt;
+      if ($('n-liste').selectedIndex < 0) $('n-liste').value = '';
+      if (!schon || $('n-liste').value !== alt) waehleNachtrag();
     }
   }
-  const ausListe = () => { const v = $('n-liste').value; if (!v) return null; const [name, ml, vol] = JSON.parse(v); return { name, ml, vol }; };
-  $('n-liste').addEventListener('change', () => {
-    const g = ausListe();
+  // { name, ml, vol }, bei Listengetränken mit groessen; null heißt „Selbst angeben“
+  const nachWahl = () => {
+    const v = $('n-liste').value;
+    if (!v || v[0] !== '[') return R.ausListe(v);
+    const [name, ml, vol] = JSON.parse(v);
+    return { name, ml, vol };
+  };
+  function waehleNachtrag() {
+    const g = nachWahl(), liste = !!g?.groessen;
+    $('n-werte').hidden = liste;
+    $('n-mass').hidden = !liste;
+    if (liste) zeichneMass($('n-mass'), g);
     $('n-ml').value = g ? String(g.ml).replace('.', ',') : '';
     $('n-vol').value = g ? String(g.vol).replace('.', ',') : '';
-  });
+    fehler('n-ml', 'e-nml'); fehler('n-vol', 'e-nvol');
+  }
+  $('n-liste').addEventListener('change', waehleNachtrag);
+  $('n-mass').addEventListener('change', () => schreibeMass($('n-mass'), nachWahl()));
   $('nachform').addEventListener('change', zeichneNachtrag);
   $('nachform').addEventListener('submit', e => {
     e.preventDefault();
     const art = nachSorte(), jetzt = Date.now();
-    const d = art === 'eigenes' ? R.pruefeGetraenk({ ml: $('n-ml').value, vol: $('n-vol').value }) : { ok: true, ml: +document.querySelector('[name=ngroesse]:checked').value, vol: ARTEN[art].vol, fehler: {} };
-    const g = art === 'eigenes' && ausListe();
-    const neu = { art, ml: d.ml, vol: d.vol, ...(g && g.ml === d.ml && g.vol === d.vol ? { name: g.name } : {}) };      // Zahlen geändert: dann passt der Name nicht mehr
+    const g = art === 'eigenes' && nachWahl();
+    const d = art !== 'eigenes' ? { ok: true, ml: +document.querySelector('[name=ngroesse]:checked').value, vol: ARTEN[art].vol, fehler: {} }
+      : g?.groessen ? { ok: true, ...mass($('n-mass'), g), fehler: {} } : R.pruefeGetraenk({ ml: $('n-ml').value, vol: $('n-vol').value });
+    // Zahlen geändert: dann passt der Name nicht mehr
+    const neu = { art, ml: d.ml, vol: d.vol, ...(g && g.name && (g.groessen || (g.ml === d.ml && g.vol === d.vol)) ? { name: g.name } : {}) };
     const z = R.pruefeNachtrag({ anzahl: $('n-anzahl').value, von: $('n-von').value, bis: $('n-bis').value }, R.alsNacht(stand, jetzt).plan.schlaf, jetzt);
     fehler('n-ml', 'e-nml', d.fehler.ml); fehler('n-vol', 'e-nvol', d.fehler.vol);
     fehler('n-anzahl', 'e-anzahl', z.fehler.anzahl); fehler('n-von', 'e-von', z.fehler.von); fehler('n-bis', 'e-bis', z.fehler.bis);
     if (!d.ok || !z.ok) { $('nachform').querySelector('[aria-invalid]').focus(); return; }
-    morgenAendern((m, s) => R.nachtragen(s, neu, z.zeiten));
+    morgenAendern((m, s) => { R.nachtragen(s, neu, z.zeiten); benutzt(neu); });
     $('n-anzahl').value = '1';
     $('nachtrag').open = false;                   // zeigt die Liste und die nächste Frage
     $('nachtrag-titel').focus({ preventScroll: true });

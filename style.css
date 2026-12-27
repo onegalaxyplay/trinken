@@ -343,6 +343,10 @@ legend { padding: 0; margin-bottom: 6px; }
 .wahl input:hover + span { border-color: var(--text-leise); }
 .wahl input:checked + span { background: var(--marke-hg); border-color: var(--marke-hg); color: var(--marke-text); font-weight: 600; }
 .wahl input:focus-visible + span { outline: 2px solid var(--alkohol); outline-offset: 2px; }
+/* Größe und Stärke: bis zu vier nebeneinander, die Stärke mit dem Alkoholgehalt darunter */
+.wahl.eng span { padding-inline: 3px; align-content: center; font-variant-numeric: tabular-nums; }
+.wahl.eng b { font-weight: inherit; white-space: nowrap; }
+.wahl.eng small { font-size: 13px; font-weight: 400; }
 .haken { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .haken input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--alkohol); }
 .zeiten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
