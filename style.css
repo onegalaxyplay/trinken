@@ -320,6 +320,8 @@ th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rand); vertical-
 .knopf.haupt, .knopf.haupt:hover:not(:disabled) { min-height: 54px; border-color: var(--marke-hg); background: var(--marke-hg); color: var(--marke-text); font-weight: 650; }
 .knopf.gefahr { border-color: var(--rot); color: var(--rot-text); }
 .breit { width: 100%; }
+.sichern { display: grid; gap: 10px; }
+.sichern .abschnitt { margin-top: 6px; }
 .notfallknopf, .notfallklein, .notfallknopf:hover, .knopf.notfallklein:hover:not(:disabled) { background: var(--notfall) !important; border-color: var(--notfall) !important; color: #fff !important; font-weight: 650; }
 .zwei, .feldpaar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -376,10 +378,10 @@ body[data-neu] #angaben { border: 0; }
 .titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .profil-knopf { position: relative; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 32px; padding: 3px 13px; border: 1px solid var(--rand-stark); border-radius: 999px; background: var(--flaeche); font-size: 14px; font-weight: 550; }
 @media (hover: hover) { .profil-knopf:hover { border-color: var(--text-leise); } }
-.profile { list-style: none; padding: 0; display: grid; gap: 8px; }
+.profile { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .profil { width: 100%; min-height: 52px; padding: 8px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: 1px solid var(--rand-stark); border-radius: 999px; background: var(--flaeche); }
 @media (hover: hover) { .profil:hover { border-color: var(--text-leise); } }
-.profil b { min-width: 0; font-weight: 600; }
+.profil b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .profil span { font-size: 13.5px; color: var(--text-leise); text-align: right; }
 .profil[aria-current] { border: 2px solid var(--marke-hg); }
 #gemerkt { display: grid; gap: 8px; }

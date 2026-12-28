@@ -363,5 +363,101 @@ const sekt = [21, 24.05, 25.5].map((h, i) => ({ id: i + 1, art: 'eigenes', name:
 const se = R.merkeAbend([{ tag: '2027-01-02', g: 20, gkg: 0.2, letzte: null }, { tag: '2026-12-26', g: 20, gkg: 0.2, letzte: null }], { ...na, laeuft: true, beginn: sv(31, 21), drinks: sekt, plan: { schlaf: sv(32, 3), training: sv(32, 17), ziel: 'normal' } }, sv(32, 11));
 pruefe('Silvester steht im Rückblick am 31.12. und in der richtigen Reihenfolge', se.map(a => a.tag).join() === '2026-12-26,2026-12-31,2027-01-02' && se[1].text === '3 × Sekt' && nah(se[1].g, 27.6, 1e-9), JSON.stringify(se.map(a => [a.tag, a.text])));
 
+aus('--- Datensicherung');
+{
+const sNow = D(20, 12), alsText = R.alsLokal;
+const pers = (id, name, mehr = {}) => ({ ...R.neuePerson(id), name, ...mehr });
+const ab = (tag, g = 40, mehr = {}) => ({ tag, von: new Date(`${tag}T20:00`).getTime(), g, gkg: Math.round(g / 75 * 1000) / 1000, text: '2 × Bier', letzte: new Date(`${tag}T22:00`).getTime(), schlafH: 7, befinden: 'matt', training: 'leichter', trainingAm: new Date(`${tag}T20:00`).getTime() + 21 * H, ...mehr });
+const ruhig = (jetzt, kg = 75) => R.neuerAbend({ alter: 25, kg, sex: 'm' }, jetzt, null);
+const lauf = (beginn, zeiten, mehr = {}) => { const s = { ...ruhig(beginn), laeuft: true, limit: 80, limitText: '4 × Bier', beginn, ...mehr }; s.plan = { schlaf: D(20, 23, 30), training: D(21, 17), ziel: 'normal', ...mehr.plan }; s.drinks = []; s.verlauf = []; for (const t of zeiten) R.eintragen(s, { ...B, t }); return s; };
+const viele2 = (...p) => ({ v: 2, aktiv: p[0].id, personen: p });
+const rein = (hier, dort, jetzt = sNow, erstellt = jetzt - H) => { const d = R.leseSicherung(R.sicherung(dort, erstellt), jetzt); if (d.fehler) throw new Error(d.fehler); return R.einlesen(hier, d.alles, jetzt, d.erstellt); };
+const leerHier = () => R.lesen(null).alles;
+const samuel = pers(3, 'Sam', { stand: ruhig(D(19, 12)), abende: [ab('2027-01-10'), ab('2027-01-15')], getraenke: [{ name: 'Omas Bowle', ml: 200, vol: 9 }], zuletzt: [{ name: 'Sekt', ml: 100, vol: 11.5 }], groessen: { bier: 330 } });
+const kim = pers(7, 'Kim', { stand: ruhig(D(19, 12), 60), abende: [ab('2027-01-15', 20)] });
+
+const voll2 = { ...viele2(samuel, kim), aktiv: 7 }, r1 = rein(leerHier(), voll2);
+pruefe('Leerer Browser: Alles kommt zurück', r1.alles.personen.length === 2 && r1.alles.personen.every((p, i) => { const q = voll2.personen[i]; return ['name', 'getraenke', 'zuletzt', 'groessen', 'abende'].every(k => JSON.stringify(p[k]) === JSON.stringify(q[k])) && p.stand.profil.kg === q.stand.profil.kg; }) && r1.alles.personen.find(p => p.id === r1.alles.aktiv).name === 'Kim' && r1.vorher === 0, JSON.stringify(r1.liste));
+pruefe('Danach ist der Stand gültig und bleibt beim Speichern und Laden gleich', (t => { const l = R.lesen(t); return !l.meldung && JSON.stringify(l.alles.personen) === JSON.stringify(JSON.parse(t).personen) && l.alles.gesichert === sNow - H; })(JSON.stringify(r1.alles)));
+const r2 = rein(r1.alles, voll2);
+pruefe('Zweimal einlesen ändert nichts', JSON.stringify(r2.alles.personen) === JSON.stringify(r1.alles.personen) && r2.liste.every(x => !x.geaendert && !x.abende && !x.mehr && !x.neu), JSON.stringify(r2.liste));
+
+pruefe('Gleiche Nummern in Datei und Browser stören nicht', (e => e.alles.personen.map(p => `${p.id}${p.name}`).join() === '1Alex,2Bo' && e.alles.aktiv === 1)(rein(viele2(pers(1, 'Alex', { stand: ruhig(sNow) })), viele2(pers(1, 'Bo', { stand: ruhig(sNow) })))));
+const hier3 = viele2(pers(1, 'sam', { stand: ruhig(sNow, 80), abende: [ab('2027-01-15', 60, { befinden: null, training: 'geplant' }), ab('2027-01-18', 30), ab('2027-01-10', 40, { befinden: 'gut', schlafH: 5 })].sort((a, b) => a.tag < b.tag ? -1 : 1), getraenke: [{ name: 'omas bowle', ml: 300, vol: 10 }], groessen: { bier: 500, wein: 100 } }));
+const r3 = rein(hier3, voll2), s3 = r3.alles.personen[0];
+pruefe('Gleicher Name: Was hier steht, gilt, Fehlendes kommt dazu', r3.alles.personen.map(p => p.name).join() === 'sam,Kim' && s3.id === 1 && s3.stand.profil.kg === 80 && s3.abende.map(a => a.tag.slice(8)).join() === '10,15,18' && s3.abende[1].g === 60 && s3.abende[1].training === 'geplant' && s3.abende[1].befinden === 'matt' && s3.abende[0].befinden === 'gut' && s3.abende[0].schlafH === 5 && s3.groessen.bier === 500 && s3.groessen.wein === 100 && s3.getraenke.length === 1 && s3.getraenke[0].vol === 10 && r3.alles.aktiv === 1, JSON.stringify(s3.abende.map(a => [a.tag, a.g, a.befinden, a.training])));
+pruefe('Die Vorschau zählt richtig', JSON.stringify(r3.liste.map(x => [x.name, x.zu, x.neu, x.abende])) === JSON.stringify([['Sam', 'sam', false, 0], ['Kim', null, true, 1]]), JSON.stringify(r3.liste));
+pruefe('Vorhandenes und die Sicherung selbst werden beim Einlesen nicht verändert', (() => { const h = viele2(pers(1, 'Sam', { stand: lauf(D(20, 19), [D(20, 19, 30)]) })), d = viele2(pers(1, 'Sam', { stand: lauf(D(20, 18), [D(20, 18, 30)]) })), a = JSON.stringify([h, d]); R.einlesen(h, d, D(20, 20)); return JSON.stringify([h, d]) === a; })());
+
+const nurEins = n => viele2(pers(1, n, { stand: ruhig(sNow, 81) }));
+const r4 = rein(nurEins(''), viele2(samuel));
+pruefe('Neu angefangen ohne Namen: dieselbe Person, der Name kommt zurück', r4.alles.personen.length === 1 && r4.alles.personen[0].name === 'Sam' && r4.alles.personen[0].stand.profil.kg === 81 && r4.alles.personen[0].abende.length === 2);
+pruefe('Andere Namen bleiben getrennte Profile', rein(nurEins('Alex'), viele2(samuel)).alles.personen.map(p => p.name).join() === 'Alex,Sam' && rein(nurEins(''), voll2).alles.personen.map(p => p.name).join() === ',Sam,Kim');
+const r5 = rein(viele2(pers(1, 'Neuer Name', { stand: ruhig(sNow), abende: [ab('2027-01-15')] })), viele2(samuel));
+pruefe('Umbenanntes Profil wird am gemeinsamen Abend erkannt', r5.alles.personen.length === 1 && r5.alles.personen[0].name === 'Neuer Name' && r5.alles.personen[0].abende.length === 2);
+const r6 = rein(viele2(pers(1, 'Kim', { stand: ruhig(sNow), abende: [ab('2027-01-10')] })), viele2(samuel, pers(4, 'Kim', { stand: ruhig(sNow) })));
+pruefe('Kein Profil wird doppelt benannt, keine Nummer doppelt vergeben', new Set(r6.alles.personen.map(p => p.name.toLowerCase())).size === r6.alles.personen.length && new Set(r6.alles.personen.map(p => p.id)).size === r6.alles.personen.length, r6.alles.personen.map(p => p.name).join());
+
+// Laufende Abende: Getrunkenes darf nie verschwinden
+const j7 = D(20, 22), zeitenVon = p => p.stand.drinks.map(d => alsText(d.t).slice(11)).sort().join(' ');
+const alt7 = viele2(pers(1, 'Sam', { stand: lauf(D(20, 18), [D(20, 18, 30), D(20, 19)]) }));
+alt7.personen[0].abende = R.merkeAbend([ab('2027-01-15')], alt7.personen[0].stand, j7);
+const r7 = rein(leerHier(), alt7, j7), p7 = r7.alles.personen[0];
+pruefe('Der laufende Abend kommt mit allen Getränken und Limit zurück', p7.stand.laeuft && zeitenVon(p7) === '18:30 19:00' && p7.stand.limit === 80 && r7.liste[0].laeuft === '2027-01-20' && r7.liste[0].abende === 1, JSON.stringify(r7.liste));
+const r8 = rein(viele2(pers(1, '', { stand: ruhig(j7, 81) })), alt7, j7).alles.personen[0];
+pruefe('Hier nur Angaben gemacht: Der laufende Abend wird übernommen, das Gewicht von hier gilt', r8.stand.laeuft && zeitenVon(r8) === '18:30 19:00' && r8.stand.profil.kg === 81 && r8.stand.limit === 80);
+const neu9 = viele2(pers(1, '', { stand: lauf(D(20, 21), [D(20, 21, 15)], { limit: 60 }) }));
+neu9.personen[0].abende = R.merkeAbend([], neu9.personen[0].stand, j7);
+const r9 = rein(neu9, alt7, j7), p9 = r9.alles.personen[0], rb9 = R.merkeAbend(p9.abende, p9.stand, j7);
+pruefe('Neu angefangener Abend: Die Getränke von vorher zählen mit', zeitenVon(p9) === '18:30 19:00 21:15' && p9.stand.limit === 60 && r9.liste[0].mehr === 2 && new Set(p9.stand.drinks.map(d => d.id)).size === 3, zeitenVon(p9));
+pruefe('Der Abend steht danach nur einmal im Rückblick', rb9.length === 2 && rb9[1].text === '3 × Bier', JSON.stringify(rb9.map(a => [a.tag, a.text])));
+const spaet = D(21, 3), frueh = viele2(pers(1, 'Sam', { stand: lauf(D(20, 12), [D(20, 12, 30)]) }));
+pruefe('Auch schon Abgebautes vom selben Abend zählt zur Menge', zeitenVon(rein(viele2(pers(1, 'Sam', { stand: lauf(D(20, 23), [D(20, 23)], { plan: { schlaf: D(21, 4) } }) })), frueh, spaet).alles.personen[0]) === '12:30 23:00');
+const gestern = viele2(pers(1, 'Sam', { stand: lauf(D(19, 18), Array(8).fill(D(19, 23)), { plan: { schlaf: D(20, 1), training: D(20, 17) } }) }));
+const heute = () => viele2(pers(1, 'Sam', { stand: lauf(D(20, 11), [D(20, 11, 30)]) }));
+pruefe('Vom Vorabend zählt nur, was noch nicht abgebaut ist', rein(heute(), gestern, D(20, 12)).alles.personen[0].stand.drinks.length === 9 && rein(heute(), viele2({ ...gestern.personen[0], stand: { ...gestern.personen[0].stand, drinks: gestern.personen[0].stand.drinks.slice(0, 1) } }), D(20, 12)).alles.personen[0].stand.drinks.length === 1);
+const selb = (() => { const h = JSON.parse(JSON.stringify(alt7)); const s = h.personen[0].stand; R.entfernen(s, 1); R.zeitAendern(s, 2, D(20, 19, 20)); R.eintragen(s, { ...B, t: D(20, 21) }); s.limit = 60; return h; })();
+pruefe('Derselbe Abend: Gelöschtes und Verschobenes kommt nicht doppelt zurück', zeitenVon(rein(selb, alt7, j7).alles.personen[0]) === '19:20 21:00' && rein(selb, alt7, j7).alles.personen[0].stand.limit === 60, zeitenVon(rein(selb, alt7, j7).alles.personen[0]));
+pruefe('Das Limit wird durch eine Sicherung nie höher', rein(selb, alt7, j7).alles.personen[0].stand.limit === 60 && rein(alt7, selb, j7).alles.personen[0].stand.limit === 60 && zeitenVon(rein(alt7, selb, j7).alles.personen[0]) === '18:30 19:00 21:00');
+const vorbei10 = R.merkeAbend([], gestern.personen[0].stand, D(20, 13)), klein10 = { ...gestern.personen[0], stand: { ...gestern.personen[0].stand, drinks: gestern.personen[0].stand.drinks.slice(0, 2) } };
+pruefe('Ein hier abgeschlossener Abend fängt nicht wieder an', !rein(viele2(pers(1, 'Sam', { stand: ruhig(D(20, 13)), abende: vorbei10 })), viele2(klein10), D(20, 13)).alles.personen[0].stand.laeuft);
+const zwei12 = (() => { const a = lauf(D(20, 12), [D(20, 12, 10)]), b = lauf(D(20, 17), [D(20, 17, 10)]), j = D(20, 18), nurA = pers(1, 'Sam', { stand: a, abende: R.merkeAbend([], a, D(20, 13)) }); return [viele2({ ...nurA, stand: b, abende: R.merkeAbend(nurA.abende, b, j) }), viele2(nurA), j]; })();
+pruefe('Zwei Abende an einem Tag: Der abgeschlossene bleibt für sich stehen', (p => zeitenVon(p) === '17:10' && R.merkeAbend(p.abende, p.stand, zwei12[2]).map(a => a.text).join() === '1 × Bier,1 × Bier')(rein(...zwei12).alles.personen[0]), JSON.stringify(rein(...zwei12).alles.personen[0].abende.map(a => [a.tag, a.text])));
+pruefe('Derselbe Tag, in der Datei später begonnen: Der Abend von hier bleibt, alles zählt', (p => p.stand.beginn === D(20, 18) && zeitenVon(p) === '18:30 19:00 21:15')(rein(alt7, neu9, j7).alles.personen[0]));
+pruefe('Mit Restalkohol zählt er aber weiter, auch wenn er schon im Rückblick steht', (p => p.stand.laeuft && p.stand.drinks.length === 8)(rein(viele2(pers(1, 'Sam', { stand: ruhig(D(20, 12)), abende: R.merkeAbend([], gestern.personen[0].stand, D(20, 11)) })), gestern, D(20, 12)).alles.personen[0]));
+pruefe('Ein alter Abend aus der Sicherung läuft nicht weiter, steht aber im Rückblick', (p => !p.stand.laeuft && !p.stand.drinks.length && p.abende.length === 2)(rein(leerHier(), alt7, D(28, 12), j7).alles.personen[0]));
+
+// Kaputte und fremde Dateien
+const S = (d, mehr = {}) => R.leseSicherung(JSON.stringify({ art: 'trinken-training-sicherung', v: 1, erstellt: sNow, daten: d, ...mehr }), sNow), ganz = R.sicherung(voll2, sNow);
+pruefe('Fremde, leere und abgeschnittene Dateien werden abgelehnt', ['', ' ', 'null', '5', '[]', '{}', '"x"', 'PK\u0003\u0004', '<html>', JSON.stringify(voll2), ganz.slice(0, -1), ganz.slice(9)].every(t => R.leseSicherung(t, sNow).fehler && !R.leseSicherung(t, sNow).alles));
+pruefe('Unlesbare oder leere Inhalte ebenso', [undefined, null, 5, {}, { v: 2 }, { v: 3, personen: [] }, { v: 2, personen: [] }, { v: 2, personen: [null] }, { v: 2, aktiv: 1, personen: [R.neuePerson(1)] }].every(d => S(d).fehler), S(undefined).fehler);
+pruefe('Neuere Fassung: verständliche Meldung', /neueren Fassung/.test(S(voll2, { v: 2 }).fehler));
+pruefe('Zeichen am Dateianfang und Zeilenumbrüche stören nicht', !R.leseSicherung('\ufeff' + ganz + '\r\n', sNow).fehler && !R.leseSicherung(JSON.stringify(JSON.parse(ganz), null, 2), sNow).fehler);
+const kaputt11 = S(viele2({ ...samuel, abende: [ab('2027-01-10'), { tag: 'x' }, ab('2099-01-01')] }));
+pruefe('Teilweise kaputt: Der Rest kommt, und es wird gesagt', kaputt11.teils && kaputt11.alles.personen[0].abende.length === 1 && !S(voll2).teils && S(viele2({ ...samuel, stand: { v: 1 } })).teils);
+const fern = lauf(D(20, 11), [D(20, 11)]);
+pruefe('Ein laufender Abend mit gültigen Zeiten bleibt', (r => !r.teils && r.alles.personen[0].stand.laeuft)(S(viele2(pers(1, 'Sam', { stand: fern })))));
+pruefe('Zeiten in ferner Zukunft halten keinen Abend fest', [{ beginn: 5e12 }, { plan: { schlaf: 5e12, training: 6e12, ziel: 'normal' } }, { drinks: [{ id: 1, ...B, t: 5e12 }] }, { seit: 5e12 }].every(x => { const r = S(viele2(pers(1, 'Sam', { stand: { ...fern, ...x } }))); return r.teils && !r.alles.personen[0].stand.laeuft && r.alles.personen[0].stand.profil.kg === 75; }));
+pruefe('Untergeschobene Werte wie „constructor“ gelten nicht', S(viele2(pers(1, 'Sam', { stand: { ...fern, profil: { alter: 25, kg: 75, sex: 'constructor' } } }))).teils && (d => d.art === 'eigenes')(S(viele2(pers(1, 'Sam', { stand: { ...fern, drinks: [{ id: 1, art: 'constructor', ml: 100, vol: 10, t: D(20, 11) }] } }))).alles.personen[0].stand.drinks[0]));
+// Zufällig beschädigte Dateien: nie ein Absturz, immer ein gültiger Stand
+let sr = 7; const wuerfel = n => (sr = (sr * 1103515245 + 12345) % 2147483648) % n;
+let heil = 0, abgelehnt = 0, falsch = '';
+for (let i = 0; i < 4000 && !falsch; i++) {
+  const quelle = JSON.parse(R.sicherung(i % 2 ? alt7 : voll2, sNow)), pfade = [];
+  (function lauf(o, p) { for (const k of Object.keys(o)) { pfade.push([o, k]); if (o[k] && typeof o[k] === 'object') lauf(o[k]); } })(quelle);
+  for (let n = 1 + wuerfel(3); n--;) { const [o, k] = pfade[wuerfel(pfade.length)]; const w = [null, -1, 1e99, 'x', [], {}, true, 0, '2027-01-19', 1.7e12, undefined][wuerfel(11)]; if (w === undefined) delete o[k]; else o[k] = w; }
+  try {
+    const d = R.leseSicherung(JSON.stringify(quelle), j7);
+    if (d.fehler) { abgelehnt++; continue; }
+    const e = R.einlesen(i % 3 ? hier3 : leerHier(), d.alles, j7, d.erstellt), l = R.lesen(JSON.stringify(e.alles));
+    if (l.meldung || JSON.stringify(l.alles.personen) !== JSON.stringify(e.alles.personen) || !e.alles.personen.some(p => p.id === e.alles.aktiv)) falsch = JSON.stringify(quelle).slice(0, 600) + l.meldung;
+    if (i % 3 && !['2027-01-15', '2027-01-18'].every(t => e.alles.personen[0].abende.some(a => a.tag === t && a.g >= 30))) falsch = 'Vorhandenes verloren';
+    heil++;
+  } catch (x) { falsch = `${x} ${JSON.stringify(quelle).slice(0, 400)}`; }
+}
+pruefe('4000 zufällig beschädigte Dateien: kein Absturz, immer ein gültiger Stand', !falsch && heil > 500 && abgelehnt > 50, falsch || `${heil} eingelesen, ${abgelehnt} abgelehnt`);
+pruefe('Noch nicht gesicherte Abende werden gezählt', R.ungesichert(samuel.abende, 0) === 2 && R.ungesichert(samuel.abende, D(12, 0)) === 1 && R.ungesichert(samuel.abende, sNow) === 0);
+}
+
 aus(`\n${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) throw new Error('Tests fehlgeschlagen');

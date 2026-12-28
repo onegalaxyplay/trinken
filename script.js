@@ -256,6 +256,7 @@ const Rechner = (() => {
 
   const istZahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
   const istZeit = x => istZahl(x, 1.5e12, 1e13);
+  const istArt = x => typeof x === 'string' && Object.hasOwn(ARTEN, x);
   const istGetraenk = d => !!d && typeof d === 'object' && istZahl(d.id, 1, 1e9) &&
     istZahl(d.ml, 1, 2000) && istZahl(d.vol, 0.0001, 96) && istZeit(d.t);
 
@@ -267,7 +268,7 @@ const Rechner = (() => {
     const kaputt = { stand: null, meldung: KAPUTT };
     if (!s || typeof s !== 'object' || s.v !== 1) return kaputt;
     const p = s.profil, plan = s.plan;
-    const gut = p && istZahl(p.alter, 18, 110) && istZahl(p.kg, 35, 250) && R[p.sex] &&
+    const gut = p && istZahl(p.alter, 18, 110) && istZahl(p.kg, 35, 250) && ['w', 'm'].includes(p.sex) &&
       plan && istZeit(plan.schlaf) && istZeit(plan.training) && plan.training > plan.schlaf &&
       ['hin', 'normal', 'best'].includes(plan.ziel) && (s.limit === null || istZahl(s.limit, 0, 1000)) &&
       istZeit(s.beginn) && typeof s.laeuft === 'boolean';
@@ -277,7 +278,7 @@ const Rechner = (() => {
     for (const d of roh) {
       if (!istGetraenk(d) || ids.has(d.id)) continue;
       ids.add(d.id);
-      drinks.push({ id: d.id, art: ARTEN[d.art] ? d.art : 'eigenes', ml: d.ml, vol: d.vol, t: d.t, ...benannt(d) });
+      drinks.push({ id: d.id, art: istArt(d.art) ? d.art : 'eigenes', ml: d.ml, vol: d.vol, t: d.t, ...benannt(d) });
     }
     const planGut = x => !!x && istZeit(x.schlaf) && istZeit(x.training) && x.training > x.schlaf && ['hin', 'normal', 'best'].includes(x.ziel);
     const davorGut = v => !!v && planGut(v.plan) && (v.seit === null || istZeit(v.seit));
@@ -294,7 +295,7 @@ const Rechner = (() => {
         plan: { schlaf: plan.schlaf, training: plan.training, ziel: plan.ziel },
         limit: s.limit, limitText: sauber(s.limitText, 200),
         vorhaben: (Array.isArray(s.vorhaben) ? s.vorhaben : []).filter(d => istGetraenk({ ...d, id: 1, t: 2e12 })).slice(0, 30)
-          .map(d => ({ art: ARTEN[d.art] ? d.art : 'eigenes', ml: d.ml, vol: d.vol, ...benannt(d) })),
+          .map(d => ({ art: istArt(d.art) ? d.art : 'eigenes', ml: d.ml, vol: d.vol, ...benannt(d) })),
         beginn: s.beginn, ...(istZeit(s.seit) ? { seit: s.seit } : {}), drinks, verlauf, morgen: leseMorgen(s.morgen, drinks) },
       meldung: drinks.length < roh.length || !Array.isArray(s.drinks)
         ? 'Ein Teil der gespeicherten Getränke war beschädigt und fehlt. Bitte prüfe die Liste.' : '',
@@ -307,7 +308,7 @@ const Rechner = (() => {
     auf: istZeit(m.schlaf) && istZeit(m.auf) && m.auf > m.schlaf ? m.auf : null,
     befinden: ['gut', 'matt', 'uebel'].includes(m.befinden) ? m.befinden : null,
   };
-  const benannt = d => sauber(d.name, 24) && !ARTEN[d.art] ? { name: sauber(d.name, 24) } : {};
+  const benannt = d => sauber(d.name, 24) && !istArt(d.art) ? { name: sauber(d.name, 24) } : {};
   const neuePerson = id => ({ id, name: '', getraenke: [], zuletzt: [], groessen: {}, stand: null, abende: [] });
   // Zuletzt gewählte Größe je Sorte, { bier: 330 }. Fehlt eine, gilt die Vorgabe.
   const leseGroessen = g => Object.fromEntries(Object.entries(ARTEN).filter(([art, a]) => a.groessen.includes(g?.[art])).map(([art]) => [art, g[art]]));
@@ -344,7 +345,7 @@ const Rechner = (() => {
       personen.push(pers);
     }
     if (!personen.length) return leer(KAPUTT);
-    return { alles: { v: 2, aktiv: ids.has(a.aktiv) ? a.aktiv : personen[0].id, personen }, meldung: [...new Set(meldungen)].join(' ') };
+    return { alles: { v: 2, aktiv: ids.has(a.aktiv) ? a.aktiv : personen[0].id, personen, ...(istZeit(a.gesichert) ? { gesichert: a.gesichert } : {}) }, meldung: [...new Set(meldungen)].join(' ') };
   }
 
   function pruefeName(name, personen, id) {
@@ -738,12 +739,110 @@ const Rechner = (() => {
     return e;
   }
 
+  /* ---------- Datensicherung ---------- */
+
+  const SICHERUNG = 'trinken-training-sicherung';
+  const leerePerson = p => !p.name && !p.stand && !p.getraenke.length && !p.zuletzt.length && !p.abende.length;
+  const sicherung = (alles, jetzt) => JSON.stringify({ art: SICHERUNG, v: 1, erstellt: jetzt, daten: { v: 2, aktiv: alles.aktiv, personen: alles.personen.filter(p => !leerePerson(p)) } });
+
+  // Prüft den Inhalt einer Datei: { fehler } oder { alles, erstellt, teils }. teils: etwas darin war unbrauchbar
+  function leseSicherung(text, jetzt) {
+    let a = null;
+    try { a = JSON.parse(String(text).replace(/^\ufeff/, '')); } catch { /* gemeldet wird unten */ }
+    if (a?.art !== SICHERUNG) return { fehler: 'Das ist keine Sicherung dieser Seite, oder die Datei ist beschädigt. Der Name der richtigen Datei beginnt mit „trinken-sicherung“.' };
+    if (a.v !== 1) return { fehler: 'Diese Sicherung stammt aus einer neueren Fassung der Seite. Lade die Seite neu und versuche es noch einmal.' };
+    const { alles, meldung } = lesen(JSON.stringify(a.daten ?? null));
+    const roh = (Array.isArray(a.daten?.personen) ? a.daten.personen : []).reduce((n, p) => n + (Array.isArray(p?.abende) ? p.abende.length : 0), 0);
+    // Zeiten weit in der Zukunft würden den Abend nie enden lassen
+    let teils = !!meldung;
+    const morgen = alsLokal(jetzt + 24 * H).slice(0, 10);
+    for (const p of alles.personen) {
+      const s = p.stand;
+      if (s && (s.beginn > jetzt + H || s.seit > jetzt + H || s.plan.schlaf > jetzt + 49 * H || s.plan.training > jetzt + 97 * H || s.drinks.some(d => d.t > jetzt + H))) {
+        p.stand = neuerAbend(s.profil, jetzt, null);
+        teils = true;
+      }
+      p.abende = p.abende.filter(x => x.tag <= morgen);
+    }
+    if (alles.personen.reduce((n, p) => n + p.abende.length, 0) < roh) teils = true;
+    if (alles.personen.every(leerePerson)) return { fehler: teils ? 'Die Datei ist beschädigt und lässt sich nicht lesen.' : 'In dieser Sicherung steht nichts.' };
+    return { alles, erstellt: istZeit(a.erstellt) && a.erstellt <= jetzt + H ? a.erstellt : null, teils };
+  }
+
+  // Ein Abend von hier und einer aus der Sicherung. Läuft nur einer noch, gilt der. Laufen beide, zählen
+  // alle Getränke zusammen, denn im Zweifel ist mehr getrunken worden. Die Körperangaben bleiben die von hier.
+  function vereineAbend(hier, dort, abende, jetzt) {
+    const a = aktuell(hier, jetzt), b = aktuell(dort, jetzt), begonnen = s => s.laeuft || s.limit !== null;
+    if (!a || !b || !begonnen(b)) return { stand: a || b, mehr: 0 };
+    const rest = x => wert(x.drinks, jetzt, LANGSAM, a.profil) > 0;
+    const selber = beginnVon(a) === beginnVon(b), selberTag = tagVon(a) === tagVon(b), bekannt = !selber && abende.some(x => istVon(x, b));
+    // Hier schon abgeschlossen: Der alte Abend steht im Rückblick und soll nicht wieder anfangen
+    if (bekannt && !rest(b)) return { stand: a, mehr: 0 };
+    if (!begonnen(a)) return { stand: { ...b, profil: a.profil }, mehr: b.drinks.length };
+    const [basis, andere] = selberTag || beginnVon(a) >= beginnVon(b) ? [a, b] : [b, a];
+    const s = { ...basis, profil: a.profil, drinks: [...basis.drinks], morgen: basis.morgen && { ...basis.morgen } };
+    const dasselbe = (x, d) => gleich(x, d) && (Math.abs(x.t - d.t) < 60e3 || (selber && x.id === d.id));
+    // Vom Abend davor zählt nur mit, was noch nicht abgebaut ist
+    const fehlt = (selberTag || rest(andere) ? andere.drinks : []).filter(d => !s.drinks.some(x => dasselbe(x, d)) && !s.verlauf.some(e => e.typ === 'weg' && dasselbe(e.d, d)));
+    for (const d of fehlt) dazu(s, d);
+    if (selber && b.limit !== null && (a.limit === null || b.limit < a.limit)) { s.limit = b.limit; s.limitText = b.limitText; }
+    // Sonst stünde derselbe Abend zweimal im Rückblick
+    return { stand: s, mehr: basis === a ? fehlt.length : b.drinks.length, doppelt: !selber && selberTag && !bekannt ? b : null };
+  }
+
+  // Führt eine Sicherung mit dem zusammen, was schon hier ist: Nichts wird überschrieben oder gelöscht, nur
+  // Fehlendes ergänzt. liste: was mit jedem Profil aus der Datei passiert
+  function einlesen(hier, dort, jetzt, erstellt = null) {
+    const da = hier.personen.filter(p => !leerePerson(p)), neu = dort.personen.filter(p => !leerePerson(p));
+    const klein = p => p.name.toLowerCase(), paar = new Map(), vergeben = new Set();
+    // Dieselbe Person: gemeinsamer Abend, gleicher Name, oder beide Male das einzige Profil und eines ohne Namen
+    for (const passt of [(p, q) => p.abende.some(x => x.von && q.abende.some(y => y.von === x.von)), (p, q) => klein(p) === klein(q),
+      (p, q) => da.length === 1 && neu.length === 1 && (!p.name || !q.name)]) {
+      for (const q of neu) {
+        const p = !paar.has(q) && da.find(x => !vergeben.has(x) && passt(x, q));
+        if (p) { paar.set(q, p); vergeben.add(p); }
+      }
+    }
+    const personen = da.map(p => ({ ...p, stand: aktuell(p.stand, jetzt) })), liste = [];
+    const frei = (name, ohne) => !personen.some(p => p !== ohne && klein(p) === name.toLowerCase());
+    let naechste = Math.max(0, ...hier.personen.map(p => p.id)), aktiv = da.some(p => p.id === hier.aktiv) ? hier.aktiv : null;
+    for (const q of neu) {
+      const alt = paar.get(q), ziel = alt ? personen.find(p => p.id === alt.id) : neuePerson(++naechste), vorher = JSON.stringify(ziel);
+      const { stand, mehr, doppelt } = vereineAbend(ziel.stand, q.stand, ziel.abende, jetzt);
+      const weg = x => doppelt && istVon(x, doppelt), kennt = new Set(ziel.abende.map(abendId));
+      const abende = new Map(q.abende.filter(x => !weg(x)).map(x => [abendId(x), x]));
+      for (const x of ziel.abende.filter(x => !weg(x))) {
+        const y = abende.get(abendId(x));
+        abende.set(abendId(x), y ? { ...x, schlafH: x.schlafH ?? y.schlafH, befinden: x.befinden ?? y.befinden, training: x.training ?? (x.trainingAm === y.trainingAm ? y.training : null) } : x);
+      }
+      const name = ziel.name;
+      if (!ziel.name && q.name) {
+        let n = q.name;
+        for (let i = 2; !frei(n, ziel); i++) n = `${q.name.slice(0, 16)} ${i}`;
+        ziel.name = n;
+      }
+      ziel.getraenke = ziel.getraenke.reduce((l, g) => merkeGetraenk(l, g), q.getraenke);
+      ziel.zuletzt = [...ziel.zuletzt, ...q.zuletzt.filter(g => !ziel.zuletzt.some(x => gleicheSorte(x, g)))].slice(0, 8);
+      ziel.groessen = { ...ziel.groessen, ...q.groessen, ...ziel.groessen };
+      ziel.stand = stand;
+      ziel.abende = [...abende.values()].sort(nachTag).slice(-200);
+      if (!alt) personen.push(ziel);
+      if (q.id === dort.aktiv && aktiv === null) aktiv = ziel.id;
+      liste.push({ name: q.name, zu: alt ? name : null, neu: !alt, geaendert: JSON.stringify(ziel) !== vorher, mehr,
+        laeuft: stand?.laeuft ? tagVon(stand) : null, abende: ziel.abende.filter(x => !kennt.has(abendId(x)) && !(stand?.laeuft && istVon(x, stand))).length });
+    }
+    const gesichert = Math.max(hier.gesichert || 0, erstellt || 0);
+    return { alles: { v: 2, aktiv: aktiv ?? personen[0].id, personen, ...(gesichert ? { gesichert } : {}) }, liste, vorher: da.length };
+  }
+  // Abende, die in der letzten Sicherung noch fehlen
+  const ungesichert = (abende, gesichert) => abende.filter(a => (a.von || Date.parse(a.tag)) > (gesichert || 0)).length;
+
   return { H, R, ARTEN, LISTE, ANZAHL, ausListe, staerken, schnapsCl, sorte, naechsteGroesse, inGlas, nenne, LANGSAM, SCHNELL, gramm, summe, promille, wert, nullZeit, kurve, ampel, schlafStufe,
     lage, szenario, kipppunkte, einfluss, limitStatus, zahl, alsLokal, vonLokal, pruefeProfil, pruefeZeiten, pruefeLimit, pruefeGetraenk,
     pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, merkeZuletzt, zeigeZuletzt, vorschlag, zeitwahl, mitSchlaf, neuerAbend, aktuell, weiter, verteile, planGetraenke, beispiel,
     gruppiere, beschreibe, gleich, nochGeplant, ganzerPlan, phase, zuFrueh, alsNacht, abendZeit, pruefeNachtrag, pruefeSchlaf, empfehlung,
     tagVon, merkeAbend, beginnVon, istVon, abendId, schonDa, pruefeLauf, proKg, gruppen, vergleich, erfahrung, offenesTraining,
-    nachtragen, eintragen, entfernen, zeitAendern, zurueck, zf };
+    nachtragen, eintragen, entfernen, zeitAendern, zurueck, zf, leerePerson, sicherung, leseSicherung, einlesen, ungesichert };
 })();
 
 /* =====================================================================
@@ -2058,7 +2157,7 @@ if (typeof document !== 'undefined') (() => {
     $('rueckblick').hidden = ansicht !== 'morgen';
     if (ansicht !== 'morgen') return;
     $('r-leer').hidden = l.length > 0;
-    for (const id of ['r-kopf', 'r-hinweis']) $(id).hidden = !l.length;
+    for (const id of ['r-kopf', 'r-hinweis', 'r-sichern']) $(id).hidden = !l.length;
     $('r-tippen').hidden = $('rueckblick-loeschen').hidden = l.every(eigen);      // der letzte Abend käme sofort wieder
 
     const v = R.vergleich(l);
@@ -2135,6 +2234,93 @@ if (typeof document !== 'undefined') (() => {
     $('profil-loeschen').textContent = `Profil „${titel(person())}“ löschen`;
   }
 
+  /* ---------- Datensicherung ---------- */
+  const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+  const datum = ms => new Date(ms).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', ...(new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+  // Vom iPhone-Home-Bildschirm geöffnet, zeigt ein Download nur eine Vorschau und speichert nichts.
+  // Dort übernimmt das Teilen-Menü. Es meldet auch, wenn jemand abbricht.
+  const vomHomeBildschirm = navigator.standalone === true;
+  const dateiname = ms => `trinken-sicherung-${R.alsLokal(ms).slice(0, 10)}.json`;
+  function zeichneSicherung(jetzt) {
+    const leer = alles.personen.every(R.leerePerson), g = alles.gesichert;
+    $('schon-hier').hidden = !leer;
+    $('datensicherung').hidden = leer;            // beim ersten Besuch steht „Einlesen“ schon beim Formular
+    // Der laufende Abend zählt noch nicht als neuer Abend
+    const neu = alles.personen.reduce((n, p) => n + R.ungesichert(p.id === wer ? fertigeAbende(jetzt) : p.abende, g), 0);
+    // Ob die Datei wirklich geladen wurde, erfährt die Seite nicht: Deshalb steht hier, wie sie heißt
+    const text = g ? `Zuletzt erstellt: ${datum(g)}, Datei „${dateiname(g).replace(/-/g, '\u2011')}“.${neu ? ` Seitdem ${neu === 1 ? 'ist 1 Abend' : `sind ${neu} Abende`} dazugekommen.` : ''}` : 'Noch keine Sicherung gespeichert.', tipp = vomHomeBildschirm ? ' Zum Speichern „In Dateien sichern“ wählen.' : '';
+    setzeText('gesichert', text + tipp);
+    setzeText('r-gesichert', (g ? text : 'Deine Abende liegen nur in diesem Browser. Manche Browser räumen auf, wenn du länger nicht hier warst. Eine Sicherung schützt davor.') + tipp);
+  }
+  document.querySelectorAll('[data-sichern]').forEach(b => b.addEventListener('click', async () => {
+    if (!auffrischen()) zeigePassend();
+    if (alles.personen.every(R.leerePerson)) { zeigePassend(); return; }      // inzwischen in einem anderen Tab gelöscht
+    sichern();
+    const jetzt = Date.now(), datei = new File([R.sicherung(alles, jetzt)], dateiname(jetzt), { type: 'application/json' });
+    let info = 'Falls dein Browser fragt, bestätige das Laden. Danach liegt die Datei bei deinen Downloads.';
+    if (vomHomeBildschirm && navigator.canShare?.({ files: [datei] })) {
+      try { await navigator.share({ files: [datei] }); }
+      catch { kurzinfo('Es wurde keine Sicherung gespeichert.', false); return; }
+      info = 'Fertig. Merk dir, wo du die Datei abgelegt hast.';
+      auffrischen();                              // das Menü kann lange offen gewesen sein
+    } else {
+      const url = URL.createObjectURL(datei), a = el('a', { href: url, download: datei.name });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60e3);
+    }
+    alles.gesichert = jetzt;
+    sichern();
+    zeichnen();
+    kurzinfo(info, false);
+  }));
+
+  let gelesen = null;                             // geprüfter Inhalt der gewählten Datei
+  const einlesen = () => R.einlesen({ ...alles, aktiv: wer }, gelesen.alles, Date.now(), gelesen.erstellt);
+  document.querySelectorAll('[data-einlesen]').forEach(b => b.addEventListener('click', () => $('s-datei').click()));
+  $('s-datei').addEventListener('change', async () => {
+    const f = $('s-datei').files[0];
+    if (!f) return;
+    let text = '';
+    if (f.size <= 2e6) try { text = await f.text(); } catch { /* nicht lesbar: wird unten gemeldet */ }
+    $('s-datei').value = '';                      // dieselbe Datei lässt sich noch einmal wählen
+    const r = R.leseSicherung(text, Date.now());
+    gelesen = r.fehler ? null : r;
+    if (!auffrischen()) zeigePassend();
+    frageEinlesen(r.fehler);
+  });
+  function frageEinlesen(fehlertext) {
+    const r = gelesen && einlesen(), neu = r && r.liste.some(x => x.neu || x.geaendert);
+    $('s-vom').hidden = !gelesen?.erstellt;
+    $('s-vom').textContent = gelesen?.erstellt ? `Sicherung vom ${datum(gelesen.erstellt)}, ${uhr(gelesen.erstellt)} Uhr` : '';
+    $('t-sicherung').textContent = !r ? 'Diese Datei passt nicht' : neu ? 'Sicherung einlesen?' : 'Alles schon da';
+    $('s-liste').hidden = !neu;
+    $('s-liste').replaceChildren(...(neu ? r.liste : []).map(x => {
+      const teile = [x.neu && r.vorher > 0 && 'neues Profil', x.zu !== null && x.zu !== x.name && `kommt zu „${x.zu || 'Ohne Namen'}“ dazu`,
+        x.abende && `${mehrzahl(x.abende, x.neu ? 'Abend' : 'neuer Abend', x.neu ? 'Abende' : 'neue Abende')}`, x.neu && x.laeuft && `${x.abende ? 'dazu ' : ''}der Abend vom ${datum(Date.parse(`${x.laeuft}T12:00`))}`, !x.neu && x.mehr && `${mehrzahl(x.mehr, 'Getränk', 'Getränke')} am ${datum(Date.parse(`${x.laeuft}T12:00`))}`].filter(Boolean);
+      return el('li', {}, el('b', { text: titel(x) }), teileZeile(teile.length ? teile : [x.neu || x.geaendert ? 'Angaben und gemerkte Getränke' : 'schon vorhanden']));
+    }));
+    $('s-text').textContent = [!r ? fehlertext : !neu ? 'Aus dieser Sicherung fehlt hier nichts.' : r.vorher ? 'Es kommt nur dazu, was hier noch fehlt. Was hier schon steht, bleibt.' : 'Angaben, Abende und gemerkte Getränke kommen in diesen Browser zurück.',
+      gelesen?.teils && 'Ein Teil der Datei war unbrauchbar und fehlt.'].filter(Boolean).join(' ');
+    $('s-ja').hidden = !!r && !neu;
+    $('s-ja').textContent = r ? 'Einlesen' : 'Andere Datei wählen';
+    $('s-nein').textContent = r && !neu ? 'Schließen' : 'Abbrechen';
+    if (!$('d-sicherung').open) $('d-sicherung').showModal();
+  }
+  $('s-ja').addEventListener('click', () => {
+    $('d-sicherung').close();
+    if (!gelesen) { $('s-datei').click(); return; }
+    auffrischen();
+    nimm(einlesen().alles);
+    gelesen = null;
+    ladeMeldung = ''; $('wenn').open = false; wennZurueck();
+    sichern();
+    planFuellen();
+    zeigePassend();
+    kurzinfo('Sicherung eingelesen.', false);
+  });
+
   let loeschZiel = 'alles';
   function frageLoeschen(ziel) {
     loeschZiel = ziel;
@@ -2145,7 +2331,7 @@ if (typeof document !== 'undefined') (() => {
       alles: ['Alles löschen?', `${alles.personen.length > 1 ? 'Alle Profile mit ihren Angaben, Limits, Getränken und Rückblicken' : 'Angaben, Limit, Rückblick und alle eingetragenen Getränke'} werden`, 'Alles löschen'],
     }[ziel];
     $('t-loeschen').textContent = T[0];
-    $('loeschen-text').textContent = `${T[1]} aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen.${ziel === 'profil' || ziel === 'alles' ? ' Getrunkener Alkohol zählt danach nicht mehr in der Schätzung mit.' : ''}`;
+    $('loeschen-text').textContent = `${T[1]} aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen.${ziel === 'profil' || ziel === 'alles' ? ' Getrunkener Alkohol zählt danach nicht mehr in der Schätzung mit.' : ''}${ziel === 'alles' && alles.gesichert ? ' Gespeicherte Sicherungsdateien bleiben auf deinem Gerät.' : ''}`;
     $('loeschen-ja').textContent = T[2];
     $('d-loeschen').showModal();
   }
@@ -2200,6 +2386,7 @@ if (typeof document !== 'undefined') (() => {
     if (ansicht === 'morgen') zeichneMorgen(jetzt);
     zeichneTrainingsfrage(jetzt);
     zeichneRueckblick(jetzt);
+    zeichneSicherung(jetzt);
     zeichneBuehne(jetzt);
   }
   // Alles hängt an gespeicherten Uhrzeiten, nicht an laufenden Zählern: Nach dem

@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -223,6 +223,8 @@
       <ul id="r-liste" class="reihen abende"></ul>
       <button type="button" class="knopf breit" id="r-mehr"></button>
       <p class="klein" id="r-hinweis">Das sind nur deine eigenen Angaben, keine Messung. Wenige Abende sagen noch wenig. Ging es einmal gut, heißt das nicht, dass die Menge unbedenklich ist.</p>
+      <div id="r-sichern" class="sichern"><p class="klein" id="r-gesichert"></p>
+      <button type="button" class="knopf breit" data-sichern>Sicherung speichern</button></div>
       <button type="button" class="knopf gefahr breit" id="rueckblick-loeschen">Rückblick löschen</button>
     </section>
 
@@ -304,6 +306,8 @@
           </div><p class="klein">Im Zweifel „Frau“ wählen, das rechnet vorsichtiger.</p><p class="fehler" id="e-sex"></p></fieldset>
           <div class="feld"><label for="f-name" id="f-name-text">Name oder Spitzname (freiwillig)</label><input id="f-name" name="name" maxlength="20" autocapitalize="words" spellcheck="false" aria-describedby="e-name"><p class="fehler" id="e-name"></p></div>
           <button type="submit" class="knopf haupt" id="profil-senden">Weiter</button>
+          <div id="schon-hier" class="sichern"><p class="klein">Schon einmal hier gewesen und eine Sicherung gespeichert?</p>
+          <button type="button" class="knopf breit" data-einlesen>Sicherung einlesen</button></div>
         </form>
       </details>
 
@@ -325,8 +329,13 @@
         <p>Schlaf: <a href="https://doi.org/10.1016/j.smrv.2024.102030" rel="noopener noreferrer" target="_blank">Gardiner et al., Sleep Medicine Reviews</a>. Muskelaufbau: <a href="https://doi.org/10.1371/journal.pone.0088384" rel="noopener noreferrer" target="_blank">Parr et al. 2014, PLoS ONE</a>.</p>
       </details>
       <details><summary>Deine Daten</summary>
-        <p>Alles, was du eingibst, auch Namen, Profile, zuletzt benutzte Getränke und dein Rückblick, bleibt in diesem Browser. Kein Konto, kein Tracking. Deine Abende werden für den Rückblick aufgehoben, bis du sie löschst. Wenn du die Browserdaten löschst, sind sie weg. Wer dieses Gerät benutzt, kann die Profile sehen. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
+        <p>Alles, was du eingibst, auch Namen, Profile, zuletzt benutzte Getränke und dein Rückblick, bleibt in diesem Browser. Kein Konto, kein Tracking. Deine Abende werden für den Rückblick aufgehoben, bis du sie löschst. Wenn du die Browserdaten löschst, sind sie weg; manche Browser räumen auch von selbst auf, wenn du länger nicht hier warst. Davor schützt eine Sicherung. Das ist eine Datei auf deinem Gerät, hochgeladen wird nichts. Wer dieses Gerät benutzt, kann die Profile sehen. Die Seite liegt bei GitHub Pages; wie bei jedem Hoster fallen dort beim Aufruf technische Daten wie die IP-Adresse an.</p>
       </details>
+      <div class="sichern" id="datensicherung"><h3 class="abschnitt">Datensicherung</h3>
+        <p class="klein">Alle Profile und Abende in einer Datei, zum Beispiel für ein neues Handy. Die Datei ist nicht verschlüsselt: Wer sie hat, kann alles darin lesen.</p>
+        <p class="klein" id="gesichert"></p>
+        <button type="button" class="knopf breit" data-sichern>Sicherung speichern</button>
+        <button type="button" class="knopf breit" data-einlesen>Sicherung einlesen</button></div>
       <button type="button" class="knopf gefahr breit" id="profil-loeschen" hidden></button>
       <button type="button" class="knopf gefahr breit" id="alles-loeschen">Alles löschen</button>
     </section>
@@ -436,6 +445,15 @@
   </div>
 </dialog>
 
+<input type="file" id="s-datei" accept=".json,application/json" hidden>
+<dialog id="d-sicherung" aria-labelledby="t-sicherung">
+  <div><p class="rubrik" id="s-vom"></p><h2 id="t-sicherung" class="wort" tabindex="-1" autofocus></h2></div>
+  <ul id="s-liste" class="reihen"></ul>
+  <p id="s-text"></p>
+  <button type="button" class="knopf haupt breit" id="s-ja"></button>
+  <div class="zwei"><button type="button" class="knopf" data-zu id="s-nein">Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+</dialog>
+
 <dialog id="d-loeschen" aria-labelledby="t-loeschen">
   <h2 id="t-loeschen" class="wort" tabindex="-1" autofocus>Alles löschen?</h2>
   <p id="loeschen-text"></p>
@@ -443,6 +461,6 @@
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=18"></script>
+<script src="script.js?v=19"></script>
 </body>
 </html>
