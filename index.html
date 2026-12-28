@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 
@@ -109,7 +109,7 @@
         <button type="button" class="pille" data-art="shot"><b>Shot</b><i class="vorlesen" id="gv-shot"></i><span>40 %</span><strong class="tat">+ getrunken</strong><em></em></button>
         <button type="button" class="groesse" data-groesse="shot" id="gr-shot"></button>
       </div>
-      <button type="button" class="pille" id="eigenes"><b>Andere</b><span>60 Getränke</span><strong class="tat">+ getrunken</strong><em class="ohne"></em></button>
+      <button type="button" class="pille" id="eigenes"><b>Andere</b><span>62 Getränke</span><strong class="tat">+ getrunken</strong><em class="ohne"></em></button>
     </div>
     <ul id="geplant" class="chips" aria-label="Geplant"></ul>
   </section>
@@ -387,7 +387,7 @@
 
 <dialog id="d-zeit" aria-labelledby="t-zeit">
   <form id="zeitform" class="felder" novalidate>
-    <div><p class="rubrik alkohol" id="zeit-menge"></p><h2 class="wort" id="t-zeit"></h2></div>
+    <div><p class="rubrik alkohol" id="zeit-menge"></p><h2 class="wort" id="t-zeit" tabindex="-1" autofocus></h2></div>
     <div class="feld"><label for="z-zeit">Getrunken um</label><input id="z-zeit" type="datetime-local" aria-describedby="e-zeit"><p class="fehler" id="e-zeit"></p></div>
     <div class="drei">
       <button type="button" class="knopf" data-minus="15">−15 min</button>
@@ -437,12 +437,12 @@
 </dialog>
 
 <dialog id="d-loeschen" aria-labelledby="t-loeschen">
-  <h2 id="t-loeschen" class="wort">Alles löschen?</h2>
+  <h2 id="t-loeschen" class="wort" tabindex="-1" autofocus>Alles löschen?</h2>
   <p id="loeschen-text"></p>
   <button type="button" class="knopf gefahr breit" id="loeschen-ja">Alles löschen</button>
   <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
 </dialog>
 
-<script src="script.js?v=17"></script>
+<script src="script.js?v=18"></script>
 </body>
 </html>

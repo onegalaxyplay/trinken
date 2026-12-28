@@ -95,8 +95,9 @@ const groe = g => R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ id: 1, n
 pruefe('Kaputte Größen werden verworfen', [null, 5, 'x', [], { bier: 1e9, wein: '100', shot: null, rum: 20 }].every(g => JSON.stringify(groe(g).alles.personen[0].groessen) === '{}' && !groe(g).meldung) && groe({ bier: 330, wein: 7 }).alles.personen[0].groessen.bier === 330);
 pruefe('Alte Daten ohne Größen bleiben lesbar', groe(undefined).alles.personen.length === 1 && !groe(undefined).meldung);
 const ausListe = R.LISTE.flatMap(x => x.getraenke);
-pruefe('60 Getränke mit gültigen Werten', ausListe.length === 60 && R.ANZAHL === 60 && new Set(ausListe.map(d => d.name.toLowerCase())).size === 60 && ausListe.every(d => d.name.length <= 24 && R.pruefeGetraenk({ ml: String(d.ml), vol: String(d.vol).replace('.', ',') }).ok), ausListe.length);
+pruefe('62 Getränke mit gültigen Werten', ausListe.length === 62 && R.ANZAHL === 62 && new Set(ausListe.map(d => d.name.toLowerCase())).size === 62 && ausListe.every(d => d.name.length <= 24 && R.pruefeGetraenk({ ml: String(d.ml), vol: String(d.vol).replace('.', ',') }).ok), ausListe.length);
 pruefe('Hubertus Tropfen, Fanta Korn und Cola Korn sind dabei', ['Hubertus Tropfen 20 30', 'Fanta Korn 250 8', 'Cola Korn 250 8'].every(x => ausListe.some(d => `${d.name} ${d.ml} ${d.vol}` === x)) && R.LISTE.every(x => x.sprung && x.titel && x.getraenke.length));
+pruefe('Feuerzangenbowle und Bowle sind dabei', ['Feuerzangenbowle 200 14', 'Bowle 200 9'].every(x => ausListe.some(d => `${d.name} ${d.ml} ${d.vol}` === x)));
 pruefe('Alkoholmenge je Getränk ist plausibel', ausListe.every(d => { const g = R.summe([d]); return g >= 2 && g <= 48; }), ausListe.map(d => d.name + ' ' + R.summe([d]).toFixed(1)).join(', '));
 pruefe('Aus der Liste gespeichert und wieder gelesen', (() => { const s = stand(); ausListe.forEach(d => R.eintragen(s, { ...d, t: T0 })); const g = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: s }] })); return g.alles.personen[0].stand.drinks.every((d, i) => d.name === ausListe[i].name && d.ml === ausListe[i].ml) && !g.meldung; })());
 pruefe('Szenario rechnet mit der gewählten Größe', nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', ml: 330, mehr: 2 }, T0).g, 26.4, 1e-9) && nah(R.szenario([], m75, plan(T0 + 20 * H), { sorte: 'bier', mehr: 2 }, T0).g, 40, 1e-9));
@@ -111,7 +112,8 @@ const misch = ausListe.filter(d => R.staerken(d).length);
 pruefe('schwach < normal < stark, höchstens halb Schnaps', misch.length === 17 && misch.every(d => (([a, b, c]) => a[1] < b[1] && b[1] < c[1] && b[1] === d.vol && c[1] <= d.mix.prozent / 2)(R.staerken(d))), misch.map(d => d.name + ' ' + R.staerken(d).map(x => x[1]).join('/')).join(', '));
 pruefe('Jede Auswahl ist ein gültiges Getränk', ausListe.every(d => d.groessen.every(ml => [d.vol, ...R.staerken(d).map(x => x[1])].every(v => R.pruefeGetraenk({ ml: String(ml), vol: String(v).replace('.', ',') }).ok))));
 pruefe('Name nennt nur, was abweicht', [[250, 8], [400, 8], [250, 16], [400, 5], [250, 11]].map(([ml, v]) => R.nenne(glas('Fanta Korn', ml, v))).join('|') === 'Fanta Korn|Fanta Korn 0,4 l|Fanta Korn stark|Fanta Korn 0,4 l schwach|Fanta Korn 11 %', R.nenne(glas('Fanta Korn', 400, 5)));
-pruefe('Eigene Getränke heißen wie bisher', R.nenne(glas('Bowle', 300, 6)) === 'Bowle' && R.nenne(glas('', 300, 6)) === '0,3 l mit 6 %');
+pruefe('Eigene Getränke heißen wie bisher', R.nenne(glas('Omas Bowle', 300, 6)) === 'Omas Bowle' && R.nenne(glas('', 300, 6)) === '0,3 l mit 6 %');
+pruefe('Selbst gemerktes mit einem Namen aus der Liste zeigt seine eigenen Werte', R.nenne(glas('Bowle', 300, 6)) === 'Bowle 0,3 l 6 %' && R.nenne(glas('Bowle', 200, 9)) === 'Bowle');
 pruefe('Zwei Stärken bleiben unterscheidbar, andere Getränke stören nicht', R.beschreibe([glas('Fanta Korn', 250, 8), glas('Fanta Korn', 250, 16), glas('Pils', 300, 4.9)]) === '1 × Fanta Korn 0,25 l, 1 × Fanta Korn 0,25 l stark, 1 × Pils', R.beschreibe([glas('Fanta Korn', 250, 8), glas('Fanta Korn', 250, 16), glas('Pils', 300, 4.9)]));
 
 aus('--- Zuletzt benutzt');
@@ -318,6 +320,48 @@ pruefe('Versehentlicher Tipp am Vormittag sperrt den Tag nicht', !startet({}) &&
 pruefe('Zurückgenommener Abend verschwindet aus dem Rückblick', R.merkeAbend(da, abend({ beginn: D(15, 20) }), D(15, 21)).length === 0 && R.merkeAbend(da, abend({ beginn: D(16, 9) }), D(16, 9)).length === 1);
 pruefe('Angezeigte g/kg werden abgerundet', R.proKg(0.8496) === '0,84 g/kg' && R.proKg(0.85) === '0,85 g/kg' && R.proKg(0.5) === '0,50 g/kg' && R.proKg(0.29) === '0,29 g/kg' && R.proKg(1.15) === '1,15 g/kg');
 pruefe('Einheiten hinter der Zahl stören nicht', R.zahl('75 kg') === 75 && R.zahl('75kg') === 75 && R.zahl('4,9 %') === 4.9 && R.zahl('330 ml') === 330 && R.zahl('5 Vol.-%') === 5 && R.zahl('25 Jahre') === 25 && [ 'kg', '%', '', '0,5 l', '7 5 kg', '75 kgg', '5 % 5' ].every(x => Number.isNaN(R.zahl(x))));
+
+aus('--- Silvester und Jahreswechsel');
+// Der ganze Abend läuft an Silvester genauso ab wie an einem normalen Abend: gleiche Ansichten, Zeiten und Ergebnisse, nur verschoben
+const ganzeNacht = (j, m, t, mitVorschlag = true) => {
+  const Z = (tag, h, min = 0) => lok(j, m, t + tag, h, min), null0 = Z(0, 0), weg = x => JSON.stringify(x, (k, v) => typeof v === 'number' && v > 1.5e12 ? (v - null0) / 60e3 : k === 'tag' ? Math.round((new Date(`${v}T00:00`).getTime() - null0) / 864e5) : v);
+  const liste = [], p = m75, kopf = { ...na, profil: { alter: 25, ...p }, limit: null, limitText: '', vorhaben: [], verlauf: [], morgen: null, drinks: [], laeuft: false };
+  for (const [sh, sm] of [[22, 30], [23, 30], [24, 0], [24, 30], [27, 0], [28, 30], [30, 0]]) for (const th of [32, 36, 41]) {
+    if (th <= sh + 1) continue;
+    const plan = { schlaf: Z(0, sh, sm), training: Z(0, th), ziel: 'normal' };
+    const zeiten = [20, 22, 23.98, 24, 25.5, 27.9].filter(h => h < sh + 1).map(h => Z(0, Math.floor(h), Math.round(h % 1 * 60)));
+    const voll = { ...kopf, plan, laeuft: true, beginn: Z(0, 20), limit: 80, drinks: zeiten.map((t, i) => ({ id: i + 1, ...B, t })) };
+    for (let h = 12; h <= 60; h += 0.5) {
+      const jetzt = Z(0, Math.floor(h), h % 1 * 60), l = { ...voll, drinks: voll.drinks.filter(d => d.t <= jetzt) }, fertig = { ...l, morgen: { nichts: false, schlaf: plan.schlaf, auf: plan.schlaf + 5 * H, befinden: 'matt' } };
+      for (const s of [{ ...kopf, plan, beginn: jetzt }, { ...kopf, plan, beginn: jetzt, vorhaben: [B, W] }, ...(l.drinks.length ? [l, fertig] : [])]) {
+        const abende = R.merkeAbend([], s, jetzt);
+        liste.push(weg([sh, th, h, R.phase(s, jetzt, abende), R.zuFrueh(s, jetzt, abende), ...(mitVorschlag ? [R.aktuell(s, jetzt), R.weiter(s, jetzt), R.vorschlag(jetzt, plan)] : []), R.alsNacht(s, jetzt).plan, R.zeitwahl(jetzt, plan, s.laeuft).training, R.pruefeZeiten(plan, jetzt, s.laeuft),
+          R.lage(s.drinks, p, plan), R.empfehlung(s, jetzt), abende, R.offenesTraining(abende, jetzt), R.planGetraenke([B, B, B], plan, jetzt),
+          ['20:15', '23:59', '00:00', '01:30', '08:00', '11:30'].map(x => R.abendZeit(x, plan.schlaf)), R.pruefeNachtrag({ anzahl: '3', von: '21:00', bis: '01:00' }, plan.schlaf, jetzt), R.pruefeSchlaf({ ein: '00:15', auf: '08:30' }, plan.schlaf, jetzt, s.drinks)]));
+      }
+    }
+  }
+  return liste;
+};
+// Einziger Unterschied: An Silvester ist die vorgeschlagene Schlafenszeit später, das prüfen die Fälle weiter unten
+const normal = ganzeNacht(2027, 0, 14, false), silvester = ganzeNacht(2026, 11, 31, false), anders = silvester.filter((x, i) => x !== normal[i]);
+pruefe('31.12. auf 1.1. rechnet wie jede andere Nacht', normal.length === silvester.length && normal.length > 3000 && !anders.length, anders.length ? `${anders.length} anders: ${anders[0].slice(0, 300)}` : `${normal.length} Situationen`);
+pruefe('Auch 30.12., 1.1. und das nächste Jahr', [[2026, 11, 30], [2027, 0, 1], [2027, 11, 31]].every(d => ganzeNacht(...d, false).every((x, i) => x === normal[i])));
+pruefe('Die Vorschläge für den nächsten Abend stimmen auch an anderen Tagen und Monatsgrenzen', (voll => [[2026, 11, 28], [2027, 0, 2], [2027, 0, 31], [2028, 1, 28]].every(d => ganzeNacht(...d).every((x, i) => x === voll[i])))(ganzeNacht(2027, 0, 14)));
+const sv = (tag, h, min = 0) => lok(2026, 11, tag, h, min);
+const bett = (jetzt, schlaf, laeuft = false) => R.zeitwahl(jetzt, { schlaf, training: schlaf + 13 * H, ziel: 'normal' }, laeuft).schlaf.map(x => R.alsLokal(x.ms).slice(11)).join(' ');
+pruefe('An Silvester beginnen die Schlafenszeiten nach Mitternacht', bett(sv(31, 18), sv(31, 23, 30)) === '00:30 01:30 02:30 03:30' && bett(sv(31, 18), sv(32, 3, 30)) === '00:30 01:30 02:30 03:30' && bett(sv(32, 10), sv(32, 3, 30), true) === '00:30 01:30 02:30 03:30', bett(sv(31, 18), sv(31, 23, 30)));
+pruefe('An anderen Abenden bleiben sie wie bisher', [[30, 18], [32, 18], [29, 9]].every(([t, h]) => bett(sv(t, h), sv(t, 23, 30)) === '22:30 23:30 00:30 01:30') && bett(sv(30, 10), sv(29, 23, 30), true) === '22:30 23:30 00:30 01:30');
+pruefe('Wird es später, rücken die Schlafenszeiten nach', bett(D(16, 0, 45), D(16, 1, 45)) === '01:30 02:30 03:30 04:30' && bett(D(15, 23, 45), D(15, 23, 30), true) === '23:30 00:30 01:30 02:30' && bett(D(16, 2, 45), D(15, 23, 30), true) === '01:30 02:30 03:30 04:30' && bett(D(16, 2), D(16, 3)) === '02:30 03:30 04:30', [bett(D(16, 0, 45), D(16, 1, 45)), bett(D(15, 23, 45), D(15, 23, 30), true), bett(D(16, 2, 45), D(15, 23, 30), true), bett(D(16, 2), D(16, 3))].join(' | '));
+pruefe('Tippen auf eine Schlafenszeit verschiebt die Auswahl nicht', [sv(31, 18), sv(31, 23, 40), D(15, 18), D(15, 23, 40), D(16, 1)].every(j => [false, true].every(l => { const v = R.vorschlag(j, null), a = R.zeitwahl(j, v, l).schlaf; return a.length >= 3 && a.every(o => o.ms < j || JSON.stringify(R.zeitwahl(j, { ...v, schlaf: o.ms }, l).schlaf) === JSON.stringify(a)); })));
+const wann = (jetzt, s, t) => (v => R.alsLokal(v.schlaf).slice(5) + ' ' + R.alsLokal(v.training).slice(5))(R.vorschlag(jetzt, s ? { schlaf: s, training: t } : null));
+pruefe('An Silvester wird 01:30 vorgeschlagen, spätere Gewohnheiten bleiben', wann(sv(31, 18)) === '01-01T01:30 01-01T17:00' && wann(sv(31, 10), sv(30, 22, 30), sv(31, 8)) === '01-01T01:30 01-01T08:00' && wann(sv(31, 10), sv(31, 2, 15), sv(31, 17)) === '01-01T02:15 01-01T17:00' && wann(sv(32, 3)) === '01-01T04:00 01-01T17:00', [wann(sv(31, 18)), wann(sv(31, 10), sv(30, 22, 30), sv(31, 8)), wann(sv(31, 10), sv(31, 2, 15), sv(31, 17)), wann(sv(32, 3))].join(' | '));
+pruefe('Die Silvesternacht wird nicht zur Gewohnheit', wann(sv(32, 12), sv(32, 3, 30), sv(32, 18)) === '01-01T23:30 01-02T18:00' && wann(sv(30, 12), sv(30, 0, 30), sv(30, 17)) === '12-31T00:30 12-31T17:00', wann(sv(32, 12), sv(32, 3, 30), sv(32, 18)));
+const lang = (h, tag = 32) => R.phase({ ...na, limit: 80, laeuft: false, plan: { schlaf: sv(tag, 4), training: sv(tag, 17), ziel: 'normal' } }, sv(31, h));
+pruefe('Lange Nacht geplant: ab 19 Uhr öffnet „Eintragen“', lang(18) === 'vorher' && lang(19) === 'abend' && lang(22) === 'abend' && lang(25) === 'abend');
+const sekt = [21, 24.05, 25.5].map((h, i) => ({ id: i + 1, art: 'eigenes', name: 'Sekt', ml: 100, vol: 11.5, t: sv(31, Math.floor(h), Math.round(h % 1 * 60)) }));
+const se = R.merkeAbend([{ tag: '2027-01-02', g: 20, gkg: 0.2, letzte: null }, { tag: '2026-12-26', g: 20, gkg: 0.2, letzte: null }], { ...na, laeuft: true, beginn: sv(31, 21), drinks: sekt, plan: { schlaf: sv(32, 3), training: sv(32, 17), ziel: 'normal' } }, sv(32, 11));
+pruefe('Silvester steht im Rückblick am 31.12. und in der richtigen Reihenfolge', se.map(a => a.tag).join() === '2026-12-26,2026-12-31,2027-01-02' && se[1].text === '3 × Sekt' && nah(se[1].g, 27.6, 1e-9), JSON.stringify(se.map(a => [a.tag, a.text])));
 
 aus(`\n${gut} bestanden, ${schlecht} fehlgeschlagen`);
 if (schlecht) throw new Error('Tests fehlgeschlagen');

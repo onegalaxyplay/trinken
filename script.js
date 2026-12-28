@@ -23,7 +23,7 @@ const Rechner = (() => {
     ['Bier', 'Bier und Cider', [330, 500], 0, [['Pils', 300, 4.9, [300, 330, 500]], ['Helles', 500, 5], ['Weizen', 500, 5.4, [300, 500]], ['Radler', 500, 2.5], ['Kölsch', 200, 4.8, [200, 330, 500]], ['Altbier', 200, 4.8, [200, 330, 500]],
       ['Bockbier', 500, 7], ['Maß Bier', 1000, 6, [500, 1000]], ['Desperados', 330, 5.9], ['Cider', 330, 4.5], ['Apfelwein', 300, 6, [250, 300, 500]]]],
     ['Wein', 'Wein und Sekt', [100, 200, 250], 0, [['Weißwein', 200, 12], ['Rotwein', 200, 13], ['Rosé', 200, 12], ['Weinschorle', 250, 6, [250, 500]], ['Sekt', 100, 11.5, [100, 200]], ['Prosecco', 100, 11, [100, 200]],
-      ['Glühwein', 200, 11, [200, 300]], ['Sangria', 200, 9, [200, 300]], ['Federweißer', 200, 9, [200, 300]]]],
+      ['Glühwein', 200, 11, [200, 300]], ['Feuerzangenbowle', 200, 14, [200, 300]], ['Bowle', 200, 9, [200, 300]], ['Sangria', 200, 9, [200, 300]], ['Federweißer', 200, 9, [200, 300]]]],
     ['Longdrinks', 'Longdrinks und Mischen', [250, 300, 400, 500], 2, [['Gin Tonic', 250, 8, , 'Gin', 40], ['Wodka Energy', 250, 7, , 'Wodka', 40], ['Cola Korn', 250, 8, , 'Korn', 32], ['Fanta Korn', 250, 8, , 'Korn', 32],
       ['Whisky Cola', 250, 7, , 'Whisky', 40], ['Cuba Libre', 250, 8, , 'Rum', 40], ['Wodka O', 250, 8, , 'Wodka', 40], ['Wodka Lemon', 250, 8, , 'Wodka', 40], ['Moscow Mule', 250, 8, , 'Wodka', 40],
       ['Malibu Maracuja', 250, 5, , 'Malibu', 21], ['Jägerbomb', 150, 9, [150], 'Jägermeister', 35], ['Whisky Cola Dose', 330, 10, [250, 330]], ['Hard Seltzer', 330, 5, [250, 330]]]],
@@ -368,14 +368,16 @@ const Rechner = (() => {
   // Was dauerhaft gemerkt ist, steht dort schon
   const zeigeZuletzt = (liste, gemerkt) => liste.filter(x => !gemerkt.some(g => gleicheSorte(x, g))).slice(0, 4);
 
-  // Zeiten für einen neuen Abend, mit den Uhrzeiten vom letzten Mal als Gewohnheit
+  // Zeiten für einen neuen Abend, mit den Uhrzeiten vom letzten Mal als Gewohnheit. An Silvester wird es
+  // später: 23:30 wäre dort zu optimistisch gerechnet. Zur Gewohnheit wird diese eine Nacht nicht.
+  const istSilvester = d => d.getMonth() === 11 && d.getDate() === 31;
   function vorschlag(jetzt, letzter) {
     const abend = new Date(jetzt);
     if (abend.getHours() < 5) abend.setDate(abend.getDate() - 1);
     const um = (tage, h, min) => new Date(abend.getFullYear(), abend.getMonth(), abend.getDate() + tage, h, min).getTime();
     const viertel = 15 * 60e3, frueh = Math.ceil((jetzt + H) / viertel) * viertel;
-    const s = letzter ? new Date(letzter.schlaf) : null, t = letzter ? new Date(letzter.training) : null;
-    const schlaf = Math.max(frueh, s ? um(s.getHours() < 12 ? 1 : 0, s.getHours(), s.getMinutes()) : um(0, 23, 30));
+    const s = letzter && !istSilvester(new Date(letzter.schlaf - 12 * H)) ? new Date(letzter.schlaf) : null, t = letzter ? new Date(letzter.training) : null;
+    const schlaf = Math.max(frueh, s ? um(s.getHours() < 12 ? 1 : 0, s.getHours(), s.getMinutes()) : um(0, 23, 30), istSilvester(abend) ? um(1, 1, 30) : 0);
     let training = t ? um(1, t.getHours(), t.getMinutes()) : um(1, 17, 0);
     if (training <= schlaf) training = um(1, 17, 0);
     if (training <= schlaf) training = um(2, 17, 0);
@@ -388,8 +390,12 @@ const Rechner = (() => {
     const bezug = new Date(plan.training > jetzt ? plan.schlaf : vorschlag(jetzt, plan).schlaf);
     const tag = bezug.getDate() - (bezug.getHours() < 12 ? 1 : 0);
     const um = (plus, h, min) => new Date(bezug.getFullYear(), bezug.getMonth(), tag + plus, h, min).getTime();
+    // Vier Schlafenszeiten. Wird es später, rücken sie nach. An Silvester beginnen sie erst nach Mitternacht.
+    const alle = [[0, 22], [0, 23], [1, 0], [1, 1], [1, 2], [1, 3], [1, 4]].map(([plus, h]) => um(plus, h, 30));
+    let ab = istSilvester(new Date(um(0, 12, 0))) ? 2 : 0;
+    if (jetzt < um(1, 5, 0)) while (ab < 3 && alle[laeuft ? ab + 1 : ab] <= jetzt) ab++;
     return {
-      schlaf: [um(0, 22, 30), um(0, 23, 30), um(1, 0, 30), um(1, 1, 30)].filter(t => laeuft || t > jetzt).map(ms => ({ ms })),
+      schlaf: alle.slice(ab, ab + 4).filter(t => laeuft || t > jetzt).map(ms => ({ ms })),
       training: [['früh', 8], ['mittags', 12], ['nachmittags', 17], ['abends', 19]].map(([name, h]) => ({ name, ms: um(1, h, 0) }))
         .filter(o => o.ms > jetzt && o.ms > plan.schlaf),
     };
@@ -512,7 +518,9 @@ const Rechner = (() => {
       return h >= 4 && h < 12 && !schonDa(s, jetzt, abende) ? 'morgen' : 'vorher';
     }
     if (jetzt >= morgenAb(s)) return 'morgen';
-    return s.laeuft || jetzt >= s.plan.schlaf - 5 * H ? 'abend' : 'vorher';
+    // Mit Plan geht es 5 h vor dem Schlafen ans Eintragen, spätestens aber um 19 Uhr, auch wenn die Nacht lang wird
+    const d = new Date(s.plan.schlaf - 12 * H), um19 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 19).getTime();
+    return s.laeuft || jetzt >= Math.min(s.plan.schlaf - 5 * H, um19) ? 'abend' : 'vorher';
   }
 
   // Für den Morgen: der letzte Abend, auch wenn er nie gestartet oder geplant wurde
@@ -1171,6 +1179,14 @@ if (typeof document !== 'undefined') (() => {
     $(ausgabe).textContent = text || '';
     if (eingabe) { if (text) $(eingabe).setAttribute('aria-invalid', 'true'); else $(eingabe).removeAttribute('aria-invalid'); }
   }
+  // Der Rahmen um das Bedienelement ist für die Tastatur da, nicht für Finger und Maus
+  document.addEventListener('pointerdown', () => document.documentElement.classList.add('getippt'), true);
+  document.addEventListener('keydown', () => document.documentElement.classList.remove('getippt'), true);
+  // Wer korrigiert, soll die alte Meldung nicht mehr sehen. Geprüft wird wieder beim Absenden.
+  document.addEventListener('input', ({ target: i }) => {
+    if (i.name === 'sex') fehler(null, 'e-sex');
+    if (i.id && i.hasAttribute('aria-invalid')) for (const id of (i.getAttribute('aria-describedby') || '').split(' ')) if (document.getElementById(id)?.classList.contains('fehler')) fehler(i.id, id);
+  });
 
   // Eigenes Getränk. Unveränderte Uhrzeit heißt "jetzt" beim Eintragen.
   let vorgabeZeit = '';

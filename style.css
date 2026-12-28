@@ -69,6 +69,10 @@ button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--alkohol); outline-offset: 3px; }
+/* Beginnt ein Fenster mit einem Zeitfeld, klappt das iPhone sonst sofort den Kalender auf: Dort steht der Fokus auf der Überschrift */
+dialog h2:focus { outline: none; }
+/* Safari auf dem iPhone zeigt den Rahmen auch beim Tippen mit dem Finger, dort sieht er wie eine Auswahl aus */
+.getippt :focus-visible, .getippt .wahl input:focus-visible + span { outline: none; }
 
 /* ---------- Bühne ---------- */
 
@@ -129,11 +133,17 @@ button:disabled { opacity: .45; cursor: default; }
   box-shadow: 0 2px 10px rgba(var(--schatten), .07);
   transition: border-color .25s, background-color .25s, box-shadow .25s, transform .45s var(--sanft), opacity .4s var(--sanft);
 }
-button.pille:hover, button.pille:focus-visible {
+/* Maus-Effekte nur mit echter Maus: Auf dem Handy blieben sie nach dem Tippen hängen und sähen wie eine Auswahl aus */
+button.pille:focus-visible {
   border-color: var(--farbe);
   background: color-mix(in srgb, var(--farbe) 9%, var(--flaeche));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--farbe) 16%, transparent), 0 4px 14px rgba(var(--schatten), .10);
 }
+@media (hover: hover) { button.pille:hover {
+  border-color: var(--farbe);
+  background: color-mix(in srgb, var(--farbe) 9%, var(--flaeche));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--farbe) 16%, transparent), 0 4px 14px rgba(var(--schatten), .10);
+} }
 button.pille:active { background: color-mix(in srgb, var(--farbe) 18%, var(--flaeche)); }
 
 /* auf der Kurve */
@@ -174,7 +184,7 @@ button.pille:active { background: color-mix(in srgb, var(--farbe) 18%, var(--fla
 .glas .pille { padding-right: 62px; }
 .groesse { position: absolute; top: 5px; right: 5px; bottom: 5px; width: 54px; padding: 0; display: grid; align-content: center; justify-items: center; border: 1px solid var(--rand-stark); border-radius: 30px; background: var(--flaeche); font-size: 14px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
 .groesse::after { content: "⇄"; font-weight: 400; color: var(--text-leise); }
-.groesse:hover { border-color: var(--text-leise); }
+@media (hover: hover) { .groesse:hover { border-color: var(--text-leise); } }
 .vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Planen: gestrichelt und leer, wie Geplantes auf der Kurve. Eintragen: gefüllt, denn das zählt wirklich. */
 body[data-ansicht="vorher"] .getraenke .pille { border-style: dashed; border-color: color-mix(in srgb, var(--farbe) 60%, var(--rand-stark)); background: transparent; box-shadow: none; }
@@ -185,7 +195,8 @@ body[data-ansicht="abend"] .getraenke b { margin-right: 5px; }
 body[data-ansicht="abend"] #eigenes span { display: none; }
 body[data-ansicht="abend"] .getraenke em { margin-top: 3px; }
 body[data-ansicht="abend"] .getraenke :is(span, em.ohne) { color: color-mix(in srgb, var(--text-leise) 75%, var(--text)); }
-body[data-ansicht] .getraenke .pille:is(:hover, :focus-visible):not(:disabled) { border-color: var(--farbe); background: color-mix(in srgb, var(--farbe) var(--heller, 9%), var(--flaeche)); }
+body[data-ansicht] .getraenke .pille:focus-visible:not(:disabled) { border-color: var(--farbe); background: color-mix(in srgb, var(--farbe) var(--heller, 9%), var(--flaeche)); }
+@media (hover: hover) { body[data-ansicht] .getraenke .pille:hover:not(:disabled) { border-color: var(--farbe); background: color-mix(in srgb, var(--farbe) var(--heller, 9%), var(--flaeche)); } }
 body[data-ansicht="abend"] .getraenke { --heller: 30%; }
 body[data-ansicht] .getraenke .pille:active:not(:disabled) { background: color-mix(in srgb, var(--farbe) 38%, var(--flaeche)); }
 #geplant .doppelpille:has(.weg) { border-style: dashed; }
@@ -266,7 +277,7 @@ body[data-ansicht] .getraenke .pille:active:not(:disabled) { background: color-m
 .teile { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .abende li { padding: 0; }
 .abendzeile { display: grid; gap: 2px; width: 100%; min-height: 56px; align-content: center; padding: 9px 0; border: 0; background: none; text-align: left; }
-button.abendzeile:hover b { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { button.abendzeile:hover b { text-decoration: underline; text-underline-offset: 3px; } }
 .abendzeile .kopfzeile span { text-align: right; }
 .punkte { padding-left: 1.15em; display: grid; gap: 7px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
@@ -284,7 +295,7 @@ th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rand); vertical-
 .fusszeile { padding: 10px 26px 12px; border-top: 1px solid var(--rand); font-size: 12px; color: var(--text-leise); }
 /* Dezenter Weg zurück zur Startseite; der Innenabstand vergrößert nur die Trefferfläche */
 .fusszeile a { padding: 8px 4px; margin: 0 -4px; color: inherit; text-decoration-color: var(--rand-stark); text-underline-offset: 3px; }
-.fusszeile a:hover { color: var(--text); text-decoration-color: currentColor; }
+@media (hover: hover) { .fusszeile a:hover { color: var(--text); text-decoration-color: currentColor; } }
 
 /* Szenarien: je Szenario ein Block */
 .szenarien, .szenarien tbody { display: block; }
@@ -304,7 +315,7 @@ th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rand); vertical-
   background: var(--flaeche); font-weight: 550;
   transition: background-color .2s, border-color .2s;
 }
-.knopf:hover:not(:disabled) { border-color: var(--text-leise); background: color-mix(in srgb, var(--text) 5%, var(--flaeche)); }
+@media (hover: hover) { .knopf:hover:not(:disabled) { border-color: var(--text-leise); background: color-mix(in srgb, var(--text) 5%, var(--flaeche)); } }
 .knopf.leise { font-size: 14px; color: var(--text-leise); border-color: var(--rand); }
 .knopf.haupt, .knopf.haupt:hover:not(:disabled) { min-height: 54px; border-color: var(--marke-hg); background: var(--marke-hg); color: var(--marke-text); font-weight: 650; }
 .knopf.gefahr { border-color: var(--rot); color: var(--rot-text); }
@@ -340,7 +351,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .wahl label { position: relative; }
 .wahl input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .wahl span { display: grid; place-items: center; min-height: 44px; padding: 5px 8px; text-align: center; line-height: 1.2; font-weight: 500; border: 1px solid var(--rand-stark); border-radius: 24px; background: var(--flaeche); transition: background-color .2s, border-color .2s; }
-.wahl input:hover + span { border-color: var(--text-leise); }
+@media (hover: hover) { .wahl input:hover + span { border-color: var(--text-leise); } }
 .wahl input:checked + span { background: var(--marke-hg); border-color: var(--marke-hg); color: var(--marke-text); font-weight: 600; }
 .wahl input:focus-visible + span { outline: 2px solid var(--alkohol); outline-offset: 2px; }
 /* Größe und Stärke: bis zu vier nebeneinander, die Stärke mit dem Alkoholgehalt darunter */
@@ -351,7 +362,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .haken input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--alkohol); }
 .zeiten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .zeitpille { display: grid; align-content: center; min-height: 52px; padding: 5px 6px; border: 1px solid var(--rand-stark); border-radius: 26px; background: var(--flaeche); line-height: 1.2; text-align: center; transition: background-color .2s, border-color .2s; }
-.zeitpille:hover { border-color: var(--text-leise); }
+@media (hover: hover) { .zeitpille:hover { border-color: var(--text-leise); } }
 .zeitpille { padding-inline: 2px; }
 .zeitpille b { font-size: 15px; font-weight: 550; font-variant-numeric: tabular-nums; }
 .zeitpille span { font-size: 12.5px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
@@ -364,10 +375,10 @@ body[data-neu] #angaben { border: 0; }
 
 .titelzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .profil-knopf { position: relative; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 32px; padding: 3px 13px; border: 1px solid var(--rand-stark); border-radius: 999px; background: var(--flaeche); font-size: 14px; font-weight: 550; }
-.profil-knopf:hover { border-color: var(--text-leise); }
+@media (hover: hover) { .profil-knopf:hover { border-color: var(--text-leise); } }
 .profile { list-style: none; padding: 0; display: grid; gap: 8px; }
 .profil { width: 100%; min-height: 52px; padding: 8px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: 1px solid var(--rand-stark); border-radius: 999px; background: var(--flaeche); }
-.profil:hover { border-color: var(--text-leise); }
+@media (hover: hover) { .profil:hover { border-color: var(--text-leise); } }
 .profil b { min-width: 0; font-weight: 600; }
 .profil span { font-size: 13.5px; color: var(--text-leise); text-align: right; }
 .profil[aria-current] { border: 2px solid var(--marke-hg); }
@@ -397,7 +408,7 @@ dialog > * + * { margin-top: 14px; }
 .spruenge { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .spruenge button { grid-column: span 2; min-height: 44px; padding: 6px 4px; border: 1.5px solid var(--rand); border-radius: 22px; background: var(--flaeche); font-size: 14px; font-weight: 600; }
 .spruenge button:nth-child(n + 4) { grid-column: span 3; }
-.spruenge button:hover { border-color: var(--text-leise); }
+@media (hover: hover) { .spruenge button:hover { border-color: var(--text-leise); } }
 @media (min-width: 440px) {
   .spruenge { display: flex; gap: 6px; }
   .spruenge button { flex: 1 1 auto; padding-inline: 8px; }
@@ -405,11 +416,11 @@ dialog > * + * { margin-top: 14px; }
 #andere-liste h3 { scroll-margin-top: 16px; }
 #andere-liste h3:focus { outline: none; }
 .sorten { list-style: none; padding: 0; margin-top: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.sorten li { display: grid; }
+.sorten li { display: grid; grid-template-columns: minmax(0, 1fr); }
 .sorten button { min-height: 52px; padding: 6px 10px 7px; border: 1.5px solid color-mix(in srgb, var(--alkohol) 45%, var(--rand)); border-radius: 26px; background: var(--flaeche); line-height: 1.2; }
-.sorten button:hover { border-color: var(--alkohol); background: color-mix(in srgb, var(--alkohol) 9%, var(--flaeche)); }
+@media (hover: hover) { .sorten button:hover { border-color: var(--alkohol); background: color-mix(in srgb, var(--alkohol) 9%, var(--flaeche)); } }
 .sorten button:active { background: color-mix(in srgb, var(--alkohol) 20%, var(--flaeche)); }
-.sorten b { display: block; font-size: 15px; font-weight: 600; }
+.sorten b { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .sorten span { font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
 /* Abbrechen und Notfall bleiben beim Scrollen durch die Liste stehen */
 .fuss { position: sticky; z-index: 1; bottom: -24px; margin: 14px -24px -24px; padding: 12px 24px 24px; background: var(--flaeche); border-top: 1px solid var(--rand); }
@@ -440,7 +451,7 @@ dialog > * + * { margin-top: 14px; }
   .leiste { display: flex; flex: none; gap: 4px; }
   .leiste button { min-height: 38px; padding: 6px 14px; border: 1px solid transparent; border-radius: 999px; background: none; font-size: 14px; line-height: 1.2; transition: color .2s, border-color .2s; }
   .leiste button.spaeter { padding-block: 3px; color: var(--text-leise); }
-  .leiste button:hover:not(:disabled) { color: var(--text); border-color: var(--rand-stark); }
+  @media (hover: hover) { .leiste button:hover:not(:disabled) { color: var(--text); border-color: var(--rand-stark); } }
   .leiste button[aria-current] { background: var(--flaeche); border-color: var(--rand-stark); color: var(--text); font-weight: 600; }
   .leiste .notfallknopf { margin-left: 8px; }
   .eintragen { width: 100%; max-width: 860px; margin-top: 4px; }
@@ -545,6 +556,7 @@ dialog > * + * { margin-top: 14px; }
   #ampel-titel { font-size: 23px; }
   .zeiten { gap: 6px; }
   .zeitpille b { font-size: 13.5px; }
+  .sorten b { -webkit-hyphens: auto; hyphens: auto; }      /* „Feuerzangenbowle“ passt sonst nicht in eine Spalte */
   .standzeile .knopf { padding-inline: 13px; }
   body[data-ansicht] .getraenke { gap: 6px; }
   .glas .pille { padding-inline: 4px 52px !important; }
