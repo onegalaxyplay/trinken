@@ -101,6 +101,7 @@ dialog h2:focus { outline: none; }
 .hinweis p { flex: 1 1 240px; }
 .hinweis.schlimm { --farbe: var(--rot); border: 2px solid var(--rot); background: color-mix(in srgb, var(--rot) 15%, var(--flaeche)); font-weight: 550; }
 
+.kurve-leer { display: none; }
 .verlauf { position: relative; min-width: 0; touch-action: pan-y; overflow-x: clip; } /* gleitende Pillen verbreitern die Seite nie */
 #kurve, #pillen { position: absolute; inset: 0; }
 #pillen { pointer-events: none; }
@@ -450,6 +451,7 @@ dialog > * + * { margin-top: 14px; }
   .tafel-inhalt { flex: 1; min-height: 0; overflow-y: auto; }
   .infotafel { font-size: 15px; }
   .verlauf { flex: 1 0 270px; max-height: 620px; }
+  body[data-ansicht="abend"] .verlauf { max-height: none; }      /* sonst rücken die Getränke in hohen Fenstern nach oben */
   .leiste { display: flex; flex: none; gap: 4px; }
   .leiste button { min-height: 38px; padding: 6px 14px; border: 1px solid transparent; border-radius: 999px; background: none; font-size: 14px; line-height: 1.2; transition: color .2s, border-color .2s; }
   .leiste button.spaeter { padding-block: 3px; color: var(--text-leise); }
@@ -463,6 +465,8 @@ dialog > * + * { margin-top: 14px; }
   .uebernehmen .klein { flex: 1 1 300px; }
   body[data-ansicht="vorher"] :is(.verlauf, .legende, #plan-annahme) { order: 1; }
   body[data-kurve="aus"] #ampelkarte { margin-top: 5vh; }
+  /* Vor dem ersten Getränk hält ein Hinweis den Platz frei: Kommt dann die Kurve, bleibt der Knopf unter der Maus */
+  body[data-ansicht="abend"][data-kurve="aus"] .kurve-leer { display: grid; place-items: center; flex: 1 0 auto; padding: 16px 24px; border: 1.5px dashed var(--rand); border-radius: 20px; font-size: 15px; text-align: center; color: var(--text-leise); }
   .kurzinfo { left: auto; right: calc(var(--tafel-breite) + 24px); bottom: 172px; transform: none; padding-block: 2px; min-height: 46px; max-width: calc(100% - var(--tafel-breite) - 40px); }
   /* Mit eigenem „Rückgängig“ liegt sie über dem gleichen Knopf statt über der Kurve */
   body[data-ansicht="abend"] .kurzinfo.tief { bottom: 118px; }
@@ -593,6 +597,14 @@ dialog > * + * { margin-top: 14px; }
 /* Niedrige Fenster am Computer: Die Knöpfe bleiben am Abend unten stehen, statt unter dem Rand zu verschwinden */
 @media (min-width: 820px) and (min-height: 560px) and (max-height: 760px), (min-width: 820px) and (max-width: 1239px) and (min-height: 560px) and (max-height: 900px) {
   body[data-ansicht="abend"] .eintragen { position: sticky; z-index: 3; bottom: -16px; margin-bottom: -16px; padding: 10px 0 14px; background: var(--hintergrund); border-top: 1px solid var(--rand); max-width: none; }
+}
+/* Mit zwei Reihen Knöpfen enger, sonst verschwindet die Zeile unter der Kurve dahinter */
+@media (min-width: 820px) and (max-width: 1239px) and (min-height: 801px) and (max-height: 940px) {
+  body[data-ansicht="abend"] #buehne { padding-block: 18px 16px; gap: 10px; }
+  body[data-ansicht="abend"] .verlauf { flex-basis: 240px; }
+  body[data-ansicht="abend"] .getraenke .pille { padding-block: 8px 9px; }
+  body[data-ansicht="abend"] .kurzinfo { bottom: 252px; }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: 200px; }
 }
 @media (min-width: 820px) and (max-width: 1239px) and (max-height: 800px) {
   body[data-ansicht="abend"] .getraenke .pille { padding-block: 8px 9px; }

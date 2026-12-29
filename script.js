@@ -1454,7 +1454,8 @@ if (typeof document !== 'undefined') (() => {
       if (R.empfehlung(s, jetzt).offen) return { drinks: [] };
       return { drinks: s.drinks, p: s.profil, plan: { ...s.plan, schlaf: s.morgen.schlaf }, ohneAmpel: true };
     }
-    const g = geist && sorte(geist);
+    // Ohne Eingetragenes keine Vorschau: Sie würde das Diagramm öffnen und den Knopf unter der Maus wegschieben
+    const g = geist && stand.drinks.length && sorte(geist);
     return { drinks: stand.drinks, p: stand.profil, plan: stand.plan, geist: g && [...stand.drinks, { ...g, t: jetzt }] };
   }
 
