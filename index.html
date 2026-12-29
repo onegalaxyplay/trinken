@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -30,13 +30,12 @@
   <header class="kopf">
     <div>
       <div class="titelzeile"><h1>Trinken und Training</h1><button type="button" id="profil-knopf" class="profil-knopf">Profil</button></div>
-      <p>Nur eine grobe Schätzung, keine medizinische Beratung und kein Test der Fahrtüchtigkeit.</p>
+      <p>Nur eine grobe Schätzung, keine medizinische Beratung und kein Test der Fahrtüchtigkeit. <button type="button" class="notfalllink" data-notfall>Hilfe im Notfall</button></p>
     </div>
     <nav class="leiste" aria-label="Bereiche">
       <button type="button" data-ansicht="vorher">Planen</button>
       <button type="button" data-ansicht="abend">Eintragen</button>
       <button type="button" data-ansicht="morgen">Morgen<small id="morgen-wann" hidden>ab morgen früh</small></button>
-      <button type="button" class="notfallknopf" data-notfall>Notfall</button>
     </nav>
   </header>
 
@@ -384,7 +383,7 @@
   </form>
   </details>
   <div id="andere-liste"></div>
-  <div class="zwei fuss"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+  <div class="fuss"><button type="button" class="knopf breit" data-zu>Abbrechen</button></div>
 </dialog>
 
 <dialog id="d-menge" aria-labelledby="t-menge">
@@ -392,7 +391,7 @@
     <div><p class="rubrik alkohol" id="menge-wert"></p><h2 class="wort" id="t-menge"></h2></div>
     <div class="felder" id="mass"></div>
     <button type="submit" class="knopf haupt" id="menge-senden">Eintragen</button>
-    <div class="zwei"><button type="button" class="knopf" data-zu>Zurück</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+    <button type="button" class="knopf breit" data-zu>Zurück</button>
   </form>
 </dialog>
 
@@ -407,7 +406,7 @@
     </div>
     <button type="submit" class="knopf haupt">Uhrzeit speichern</button>
     <button type="button" class="knopf gefahr" id="zeit-entfernen">Getränk entfernen</button>
-    <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+    <button type="button" class="knopf breit" data-zu>Abbrechen</button>
   </form>
 </dialog>
 
@@ -417,7 +416,7 @@
     <div class="zeiten" id="w-wahl"></div>
     <div class="feld"><label for="w-zeit">Tag und Uhrzeit</label><input id="w-zeit" type="datetime-local" aria-describedby="e-wann"><p class="fehler" id="e-wann"></p></div>
     <button type="submit" class="knopf haupt">Übernehmen</button>
-    <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+    <button type="button" class="knopf breit" data-zu>Abbrechen</button>
   </form>
 </dialog>
 
@@ -426,7 +425,7 @@
   <p class="klein">Jedes Profil hat eigene Angaben, ein eigenes Limit, einen eigenen Abend und einen eigenen Rückblick. Gespeichert wird nur auf diesem Gerät.</p>
   <ul id="profil-liste" class="profile"></ul>
   <button type="button" class="knopf breit" id="profil-neu">Neues Profil</button>
-  <div class="zwei"><button type="button" class="knopf" data-zu>Schließen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+  <button type="button" class="knopf breit" data-zu>Schließen</button>
 </dialog>
 
 <dialog id="d-abend" aria-labelledby="t-abend">
@@ -443,7 +442,7 @@
       <label><input type="radio" name="a-training" value="aus"><span>ausgefallen</span></label>
     </div></fieldset>
     <button type="button" class="knopf gefahr" id="a-loeschen">Abend löschen</button>
-    <div class="zwei"><button type="button" class="knopf" data-zu>Fertig</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+    <button type="button" class="knopf breit" data-zu>Fertig</button>
   </div>
 </dialog>
 
@@ -453,16 +452,16 @@
   <ul id="s-liste" class="reihen"></ul>
   <p id="s-text"></p>
   <button type="button" class="knopf haupt breit" id="s-ja"></button>
-  <div class="zwei"><button type="button" class="knopf" data-zu id="s-nein">Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+  <button type="button" class="knopf breit" data-zu id="s-nein">Abbrechen</button>
 </dialog>
 
 <dialog id="d-loeschen" aria-labelledby="t-loeschen">
   <h2 id="t-loeschen" class="wort" tabindex="-1" autofocus>Alles löschen?</h2>
   <p id="loeschen-text"></p>
   <button type="button" class="knopf gefahr breit" id="loeschen-ja">Alles löschen</button>
-  <div class="zwei"><button type="button" class="knopf" data-zu>Abbrechen</button><button type="button" class="knopf notfallklein" data-notfall>Notfall</button></div>
+  <button type="button" class="knopf breit" data-zu>Abbrechen</button>
 </dialog>
 
-<script src="script.js?v=20"></script>
+<script src="script.js?v=21"></script>
 </body>
 </html>

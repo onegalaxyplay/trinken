@@ -86,6 +86,8 @@ dialog h2:focus { outline: none; }
 .kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 24px; }
 .kopf h1 { font-size: 22px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; }
 .kopf p { margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--text-leise); }
+/* Absichtlich unauffällig und oben, weit weg vom Daumen: Er soll nicht aus Versehen angetippt werden */
+.notfalllink { margin: -8px -6px; padding: 8px 6px; border: 0; background: none; font-size: inherit; line-height: inherit; color: inherit; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--rand-stark); text-underline-offset: 3px; }
 
 .hinweise { display: grid; gap: 8px; }
 .hinweise:empty { display: none; }
@@ -323,7 +325,7 @@ th, td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--rand); vertical-
 .breit { width: 100%; }
 .sichern { display: grid; gap: 10px; }
 .sichern .abschnitt { margin-top: 6px; }
-.notfallknopf, .notfallklein, .notfallknopf:hover, .knopf.notfallklein:hover:not(:disabled) { background: var(--notfall) !important; border-color: var(--notfall) !important; color: #fff !important; font-weight: 650; }
+.notfallklein, .knopf.notfallklein:hover:not(:disabled) { background: var(--notfall) !important; border-color: var(--notfall) !important; color: #fff !important; font-weight: 650; }
 .zwei, .feldpaar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .drei { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .drei .knopf { padding-inline: 4px; }
@@ -425,7 +427,7 @@ dialog > * + * { margin-top: 14px; }
 .sorten button:active { background: color-mix(in srgb, var(--alkohol) 20%, var(--flaeche)); }
 .sorten b { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .sorten span { font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
-/* Abbrechen und Notfall bleiben beim Scrollen durch die Liste stehen */
+/* Abbrechen bleibt beim Scrollen durch die Liste stehen */
 .fuss { position: sticky; z-index: 1; bottom: -24px; margin: 14px -24px -24px; padding: 12px 24px 24px; background: var(--flaeche); border-top: 1px solid var(--rand); }
 .notruf { display: grid; place-items: center; min-height: 66px; border-radius: 999px; background: var(--notfall); color: #fff; font-weight: 700; font-size: 21px; text-decoration: none; }
 .ohne-js { padding: 20px; }
@@ -435,7 +437,7 @@ dialog > * + * { margin-top: 14px; }
   body { display: block !important; overflow: auto !important; }
   #buehne { height: auto !important; }
   .infotafel { height: auto !important; }
-  .leiste, .profil-knopf, .verlauf, .legende, .tafel-inhalt { display: none !important; }
+  .leiste, .profil-knopf, .notfalllink, .verlauf, .legende, .tafel-inhalt { display: none !important; }
 }
 
 /* ---------- Desktop: Bühne links, Tafel rechts ---------- */
@@ -457,7 +459,6 @@ dialog > * + * { margin-top: 14px; }
   .leiste button.spaeter { padding-block: 3px; color: var(--text-leise); }
   @media (hover: hover) { .leiste button:hover:not(:disabled) { color: var(--text); border-color: var(--rand-stark); } }
   .leiste button[aria-current] { background: var(--flaeche); border-color: var(--rand-stark); color: var(--text); font-weight: 600; }
-  .leiste .notfallknopf { margin-left: 8px; }
   .eintragen { width: 100%; max-width: 860px; margin-top: 4px; }
   /* Der Knopf steht am Desktop über der Kurve, damit er ohne Scrollen sichtbar ist */
   .uebernehmen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -523,7 +524,7 @@ dialog > * + * { margin-top: 14px; }
   .wort { font-size: 27px; }
   .leiste {
     position: fixed; z-index: 5; left: 0; right: 0; bottom: 0;
-    display: grid; grid-template-columns: .9fr 1.1fr .95fr 1fr; gap: 4px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
     background: var(--flaeche); border-top: 1px solid var(--rand);
   }

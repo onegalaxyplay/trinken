@@ -1348,7 +1348,7 @@ if (typeof document !== 'undefined') (() => {
     $('mass').querySelector(':checked')?.focus({ preventScroll: true });
   }
   $('mass').addEventListener('change', schreibeMenge);
-  // Der zweite Tipp eines Doppeltipps soll hier nichts verstellen. Der Notfall-Knopf geht immer.
+  // Der zweite Tipp eines Doppeltipps soll hier nichts verstellen. Die Hilfe im Notfall geht immer.
   $('d-menge').addEventListener('click', e => {
     if (performance.now() < gesperrtBis && !e.target.closest('[data-notfall]')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
