@@ -15,7 +15,7 @@
 <meta property="og:title" content="Trinken und Training">
 <meta property="og:description" content="Grobe Schätzung, wie sich Alkohol auf Schlaf und Training am nächsten Tag auswirken kann. Ohne Konto, ohne Tracking.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f6f5f1'/%3E%3Cpath d='M5 22C10 22 9 9 13 9s6 13 14 13' fill='none' stroke='%234a7fb5' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='22' r='4' fill='%234f9a68'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 
@@ -112,6 +112,12 @@
       </div>
       <button type="button" class="pille" id="eigenes"><b>Andere</b><span>62 Getränke</span><strong class="tat">+ getrunken</strong><em class="ohne"></em></button>
     </div>
+    <div class="wasser" role="group" aria-label="Wasser eintragen">
+      <p><b>Wasser</b><span id="wasser-stand">noch keins</span></p>
+      <button type="button" data-wasser="100"><b>Schlucke</b><span>0,1 l</span></button>
+      <button type="button" data-wasser="200"><b>Glas</b><span>0,2 l</span></button>
+      <button type="button" data-wasser="500"><b>Flasche</b><span>0,5 l</span></button>
+    </div>
     <ul id="geplant" class="chips" aria-label="Geplant"></ul>
   </section>
 </main>
@@ -149,6 +155,7 @@
       </details>
       <details><summary>Wasser und Essen</summary>
         <p>Trink zwischendurch Wasser und iss etwas. Beides tut dir gut, baut Alkohol aber nicht schneller ab. Das kann nur die Zeit.</p>
+        <p class="klein">Wasser trägst du unter den Getränken ein: „Schlucke“ sind etwa vier Schluck. Die Einschätzung ändert sich dadurch nicht.</p>
       </details>
       <details><summary>Promillewerte als Tabelle</summary><div id="diagramm-tabelle"></div></details>
     </section>
@@ -223,6 +230,7 @@
       <p class="klein" id="r-tippen">Tippe einen früheren Abend an, um ihn zu ändern oder zu löschen.</p>
       <ul id="r-liste" class="reihen abende"></ul>
       <button type="button" class="knopf breit" id="r-mehr"></button>
+      <button type="button" class="knopf breit" id="frueher-knopf">Früheren Abend nachtragen</button>
       <p class="klein" id="r-hinweis">Das sind nur deine eigenen Angaben, keine Messung. Wenige Abende sagen noch wenig. Ging es einmal gut, heißt das nicht, dass die Menge unbedenklich ist.</p>
       <div id="r-sichern" class="sichern"><p class="klein" id="r-gesichert"></p>
       <button type="button" class="knopf breit" data-sichern>Sicherung speichern</button></div>
@@ -446,6 +454,52 @@
   </div>
 </dialog>
 
+<dialog id="d-frueher" aria-labelledby="t-frueher">
+  <form id="frueherform" class="felder" novalidate autocomplete="off">
+    <h2 class="wort" id="t-frueher" tabindex="-1" autofocus>Früheren Abend nachtragen</h2>
+    <div class="feld"><label for="v-tag">Welcher Abend war das?</label><span class="mit-hinweis"><input id="v-tag" type="date" aria-describedby="e-vtag v-nacht"><span class="tippen" aria-hidden="true">Datum wählen</span></span><p class="fehler" id="e-vtag"></p><p class="klein" id="v-nacht"></p></div>
+    <fieldset id="v-getrunken" aria-describedby="e-vdrinks"><legend>Was hast du getrunken?</legend>
+      <div class="getraenke">
+        <div class="glas">
+          <button type="button" class="pille" data-dazu="bier"><b>Bier</b><i class="vorlesen" id="vv-bier"></i><span>5 %</span><em></em></button>
+          <button type="button" class="groesse" data-groesse="bier" id="vg-bier"></button>
+        </div>
+        <div class="glas">
+          <button type="button" class="pille" data-dazu="wein"><b>Wein</b><i class="vorlesen" id="vv-wein"></i><span>12 %</span><em></em></button>
+          <button type="button" class="groesse" data-groesse="wein" id="vg-wein"></button>
+        </div>
+        <div class="glas">
+          <button type="button" class="pille" data-dazu="shot"><b>Shot</b><i class="vorlesen" id="vv-shot"></i><span>40 %</span><em></em></button>
+          <button type="button" class="groesse" data-groesse="shot" id="vg-shot"></button>
+        </div>
+        <button type="button" class="pille" data-dazu="eigenes"><b>Andere</b><em></em></button>
+      </div>
+      <ul id="v-liste" class="chips" aria-label="Getrunken"></ul>
+      <button type="button" class="zeitpille" id="v-nichts" aria-pressed="false"><b>Kein Alkohol</b></button>
+      <p class="fehler" id="e-vdrinks" role="status"></p>
+      <p class="klein" id="v-rest" role="status"></p>
+    </fieldset>
+    <fieldset><legend>Wie ging es dir am nächsten Tag?</legend><div class="wahl eng">
+      <label><input type="radio" name="v-befinden" value="gut"><span>gut</span></label>
+      <label><input type="radio" name="v-befinden" value="matt"><span>matt</span></label>
+      <label><input type="radio" name="v-befinden" value="uebel"><span>übel</span></label>
+      <label><input type="radio" name="v-befinden" value="" checked><span>weiß nicht</span></label>
+    </div></fieldset>
+    <details id="v-mehr"><summary>Schlaf und Training (freiwillig)</summary><div class="felder">
+      <div class="feld"><label for="v-schlaf">Schlaf in Stunden</label><input id="v-schlaf" inputmode="decimal" placeholder="zum Beispiel 7,5" aria-describedby="e-vschlaf"><p class="fehler" id="e-vschlaf"></p></div>
+      <fieldset><legend>Wie lief das Training?</legend><div class="wahl vier">
+        <label><input type="radio" name="v-training" value="geplant"><span>wie geplant</span></label>
+        <label><input type="radio" name="v-training" value="leichter"><span>leichter</span></label>
+        <label><input type="radio" name="v-training" value="aus"><span>ausgefallen</span></label>
+        <label><input type="radio" name="v-training" value="" checked><span>weiß nicht</span></label>
+      </div></fieldset>
+    </div></details>
+    <p class="klein">Eine ungefähre Angabe reicht. Gerechnet wird mit deinem heutigen Gewicht.</p>
+    <button type="submit" class="knopf haupt">In den Rückblick eintragen</button>
+    <button type="button" class="knopf breit" data-zu id="v-ab">Abbrechen</button>
+  </form>
+</dialog>
+
 <input type="file" id="s-datei" accept=".json,application/json" hidden>
 <dialog id="d-sicherung" aria-labelledby="t-sicherung">
   <div><p class="rubrik" id="s-vom"></p><h2 id="t-sicherung" class="wort" tabindex="-1" autofocus></h2></div>
@@ -462,6 +516,6 @@
   <button type="button" class="knopf breit" data-zu>Abbrechen</button>
 </dialog>
 
-<script src="script.js?v=21"></script>
+<script src="script.js?v=22"></script>
 </body>
 </html>

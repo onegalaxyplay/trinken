@@ -289,19 +289,21 @@ const Rechner = (() => {
     }).filter(e => e && (
       (e.typ === 'neu' && istZahl(e.id, 1, 1e9)) || (e.typ === 'weg' && istGetraenk(e.d)) ||
       (e.typ === 'gruppe' && Array.isArray(e.ids) && e.ids.every(i => istZahl(i, 1, 1e9))) ||
-      (e.typ === 'zeit' && istZahl(e.id, 1, 1e9) && istZeit(e.t))));
+      (e.typ === 'zeit' && istZahl(e.id, 1, 1e9) && istZeit(e.t)) || (e.typ === 'wasser' && istZeit(e.t))));
     return {
       stand: { v: 1, laeuft: s.laeuft, profil: { alter: p.alter, kg: p.kg, sex: p.sex },
         plan: { schlaf: plan.schlaf, training: plan.training, ziel: plan.ziel },
         limit: s.limit, limitText: sauber(s.limitText, 200),
         vorhaben: (Array.isArray(s.vorhaben) ? s.vorhaben : []).filter(d => istGetraenk({ ...d, id: 1, t: 2e12 })).slice(0, 30)
           .map(d => ({ art: istArt(d.art) ? d.art : 'eigenes', ml: d.ml, vol: d.vol, ...benannt(d) })),
-        beginn: s.beginn, ...(istZeit(s.seit) ? { seit: s.seit } : {}), drinks, verlauf, morgen: leseMorgen(s.morgen, drinks) },
+        beginn: s.beginn, ...(istZeit(s.seit) ? { seit: s.seit } : {}), drinks, ...mitListe(leseWasser(s.wasser)), verlauf, morgen: leseMorgen(s.morgen, drinks) },
       meldung: drinks.length < roh.length || !Array.isArray(s.drinks)
         ? 'Ein Teil der gespeicherten Getränke war beschädigt und fehlt. Bitte prüfe die Liste.' : '',
     };
   }
 
+  const mitListe = l => l?.length ? { wasser: l } : {};      // ohne Wasser fehlt das Feld
+  const leseWasser = l => (Array.isArray(l) ? l : []).filter(x => x && istZahl(x.ml, 1, 2000) && istZeit(x.t)).map(({ ml, t }) => ({ ml, t })).slice(-100);
   const leseMorgen = (m, drinks) => !m || typeof m !== 'object' ? null : {
     nichts: m.nichts === true && !drinks.length,
     schlaf: istZeit(m.schlaf) && istZeit(m.auf) && m.auf > m.schlaf ? m.schlaf : null,
@@ -484,8 +486,9 @@ const Rechner = (() => {
     const { plan, drinks } = s;
     if (!s.laeuft && s.limit === null) {
       if (plan.schlaf > jetzt) return s;
-      // Wer nur länger aufbleibt, behält seine angetippten Getränke. Am nächsten Tag sind sie weg.
-      return { ...neuerAbend(s.profil, jetzt, plan), vorhaben: jetzt < plan.schlaf + 4 * H ? s.vorhaben : [] };
+      // Wer nur länger aufbleibt, behält seine angetippten Getränke und sein Wasser. Am nächsten Tag sind sie weg.
+      const wach = jetzt < plan.schlaf + 4 * H;
+      return { ...neuerAbend(s.profil, jetzt, plan), vorhaben: wach ? s.vorhaben : [], ...mitListe(wach && s.wasser) };
     }
     if (wert(drinks, jetzt, LANGSAM, s.profil) > 0) return s;
     const bett = Math.max(plan.schlaf, ...drinks.map(d => d.t));
@@ -613,6 +616,7 @@ const Rechner = (() => {
     const d = new Date(s.plan.schlaf - 12 * H);
     return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
   }
+  const jeKg = (g, p) => Math.floor(g / p.kg * 1000 + 1e-6) / 1000;      // abgerundet, siehe proKg
   const rund = (x, stellen) => Math.round(x * 10 ** stellen) / 10 ** stellen;
   const TRAINING = ['geplant', 'leichter', 'aus', 'egal'];      // egal: Frage übersprungen
 
@@ -620,6 +624,11 @@ const Rechner = (() => {
   // Abend den anderen. Einträge ohne Beginn (älteres Format) erkennt man am Tag.
   const beginnVon = s => s.seit || s.beginn;
   const istVon = (a, s) => a.von ? a.von === beginnVon(s) : a.tag === tagVon(s);
+
+  const VOLL = 200;                               // so viele Abende hebt der Rückblick auf
+  // Wasser zählt nur mit, es ändert nie die Einschätzung. Beim zweiten Abend in Folge beginnt es neu.
+  const wasserMl = s => (s.wasser || []).filter(x => !s.seit || x.t > s.seit - 2 * H).reduce((n, x) => n + x.ml, 0);
+  const mitWasser = ml => ml > 0 ? { wasser: ml } : {};
 
   // Hält den laufenden Abend im Rückblick auf dem neuesten Stand, ein Eintrag pro Abend.
   // So geht nichts verloren, wenn der Abend später von selbst Platz für den nächsten macht.
@@ -635,12 +644,13 @@ const Rechner = (() => {
     if (!drinks.length && !(m.nichts && m.befinden)) return andere;
     const g = summe(drinks);
     return [...andere, {
-      tag, von: beginnVon(s), g: rund(g, 1), gkg: Math.floor(g / s.profil.kg * 1000 + 1e-6) / 1000, text: beschreibe(drinks).slice(0, 200),
+      tag, von: beginnVon(s), g: rund(g, 1), gkg: jeKg(g, s.profil), text: beschreibe(drinks).slice(0, 200),
       letzte: drinks.length ? Math.max(...drinks.map(d => d.t)) : null,
       schlafH: m.schlaf && m.auf ? rund((m.auf - m.schlaf) / H, 1) : null, befinden: m.befinden || null,
       // Wird das Training noch verschoben, gilt die alte Antwort nicht mehr
       training: alt && (alt.trainingAm === s.plan.training || s.plan.training <= jetzt) ? alt.training : null, trainingAm: s.plan.training,
-    }].sort(nachTag).slice(-200);
+      ...mitWasser(wasserMl(s)),
+    }].sort(nachTag).slice(-VOLL);
   }
   const nachTag = (a, b) => a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : (a.von || 0) - (b.von || 0);
   const abendId = a => `${a.tag}|${a.von || 0}`;
@@ -652,7 +662,41 @@ const Rechner = (() => {
       tag: a.tag, ...(istZeit(a.von) ? { von: a.von } : {}), g: a.g, gkg: a.gkg, text: sauber(a.text, 200), letzte: istZeit(a.letzte) ? a.letzte : null,
       schlafH: istZahl(a.schlafH, 0, 48) ? a.schlafH : null, befinden: ['gut', 'matt', 'uebel'].includes(a.befinden) ? a.befinden : null,
       training: TRAINING.includes(a.training) ? a.training : null, trainingAm: istZeit(a.trainingAm) ? a.trainingAm : null,
-    })).sort(nachTag).slice(-200);
+      ...mitWasser(istZahl(a.wasser, 1, 2e5) ? a.wasser : 0),
+    })).sort(nachTag).slice(-VOLL);
+  }
+
+  /* Einen früheren Abend von Hand in den Rückblick eintragen */
+  const heuteTag = jetzt => alsLokal(jetzt - 5 * H).slice(0, 10);      // bis 5 Uhr läuft noch der Abend davor
+  // Der letzte Abend, solange „Morgen“ danach fragt. Dort zählt auch der Restalkohol mit.
+  const gefragterTag = (s, jetzt, abende) => s && !zuFrueh(s, jetzt, abende) ? tagVon(alsNacht(s, jetzt)) : null;
+  // roh: { tag, drinks, nichts, schlaf, befinden, training }. Liefert { fehler } oder { ok, abend }
+  function pruefeFrueher(roh, s, jetzt, abende) {
+    const f = {}, tag = String(roh.tag ?? ''), heute = heuteTag(jetzt), jahr = +heute.slice(0, 4);
+    const echt = /^\d{4}-\d\d-\d\d$/.test(tag) && alsLokal(new Date(`${tag}T12:00`).getTime()).slice(0, 10) === tag;
+    if (!echt) f.tag = tag ? 'Dieses Datum stimmt nicht. Bitte prüfe es.' : 'Bitte ein Datum angeben.';
+    else if (tag > heute) f.tag = 'Dieser Tag liegt noch in der Zukunft.';
+    else if (tag === heute) f.tag = 'Das ist der heutige Abend. Trag ihn unter „Eintragen“ ein.';
+    else if (tag < `${jahr - 5}${heute.slice(4)}`) f.tag = 'Das ist über 5 Jahre her. Bitte prüfe das Jahr.';
+    else if (abende.some(a => a.tag === tag)) f.tag = 'Dieser Abend steht schon im Rückblick. Tippe ihn dort an, um ihn zu ändern.';
+    else if (tag === gefragterTag(s, jetzt, abende) || (s.laeuft && tag === tagVon(s))) f.tag = 'Das ist dein letzter Abend. Beantworte dafür die Fragen unter „Morgen“, dann zählt auch der Restalkohol mit.';
+    else if (abende.length >= VOLL && tag < abende[0].tag) f.tag = `Dein Rückblick ist voll. Er hebt die letzten ${VOLL} Abende auf.`;
+    if (!roh.drinks.length && !roh.nichts) f.drinks = 'Tippe an, was du getrunken hast, oder „Kein Alkohol“.';
+    const leer = !String(roh.schlaf ?? '').trim(), schlaf = leer ? null : zahl(String(roh.schlaf).replace(/\s*(h|std\.?|stunden?)\s*$/i, ''));
+    if (!leer && !(schlaf > 0 && schlaf <= 24)) f.schlaf = 'Bitte Stunden angeben, zum Beispiel 7,5.';
+    if (Object.keys(f).length) return { ok: false, fehler: f };
+    const g = summe(roh.drinks);
+    // von ist hier der Zeitpunkt des Eintragens: Daran erkennt man den Eintrag, und er gilt als noch nicht gesichert
+    let von = jetzt;
+    while (von === s.beginn || von === s.seit || abende.some(a => a.von === von)) von++;
+    return { ok: true, fehler: f, abend: { tag, von, g: rund(g, 1), gkg: jeKg(g, s.profil), text: beschreibe(roh.drinks).slice(0, 200), letzte: null,
+      schlafH: leer ? null : rund(schlaf, 1), befinden: roh.befinden || null, training: roh.training || null, trainingAm: null } };
+  }
+  const mitFrueher = (abende, abend) => [...abende, abend].sort(nachTag).slice(-VOLL);
+  // Kann von diesem Abend noch etwas im Körper sein? Vorsichtig: alles erst um 3 Uhr nachts getrunken
+  function nochRest(tag, drinks, p, jetzt) {
+    const d = new Date(`${tag}T12:00`), t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 3).getTime();
+    return drinks.length > 0 && t <= jetzt && wert(drinks.map(x => ({ ...x, t })), jetzt, LANGSAM, p) > 0;
   }
 
   const stufeVon = a => a.g > 0 ? 1 + schlafStufe(a.gkg) : 0;    // 0 ohne Alkohol, 1 bis 3 wie die Ampel nach g/kg
@@ -691,7 +735,7 @@ const Rechner = (() => {
 
   const merke = (s, e) => { s.verlauf.push(e); if (s.verlauf.length > 200) s.verlauf.shift(); };
   function dazu(s, d) {
-    const id = Math.max(0, ...s.drinks.map(x => x.id), ...s.verlauf.flatMap(e => e.ids || e.id || e.d.id)) + 1;
+    const id = Math.max(0, ...s.drinks.map(x => x.id), ...s.verlauf.flatMap(e => e.ids || e.id || e.d?.id || 0)) + 1;      // Wasser hat keine Nummer
     s.drinks.push({ id, art: d.art, ml: d.ml, vol: d.vol, t: d.t, ...benannt(d) });
     if (s.morgen) s.morgen.nichts = false;
     return id;
@@ -709,6 +753,11 @@ const Rechner = (() => {
   function pruefeLauf(s, jetzt) {
     if (s.drinks.length) s.laeuft = true;
     else if (s.limit === null && !s.morgen && s.plan.schlaf > jetzt) s.laeuft = false;
+  }
+  // Wasser beginnt keinen Abend und zählt nirgends in die Rechnung
+  function trinkeWasser(s, ml, t) {
+    s.wasser = [...(s.wasser || []), { ml, t }].slice(-100);
+    merke(s, { typ: 'wasser', t });
   }
   // Mehrere auf einmal nachtragen, „Rückgängig“ nimmt sie zusammen zurück
   function nachtragen(s, d, zeiten) {
@@ -735,6 +784,7 @@ const Rechner = (() => {
     if (e.typ === 'gruppe') s.drinks = s.drinks.filter(x => !e.ids.includes(x.id));
     if (e.typ === 'weg') s.drinks.push(e.d);
     if (e.typ === 'zeit') { const d = s.drinks.find(x => x.id === e.id); if (d) d.t = e.t; }
+    if (e.typ === 'wasser') { const i = (s.wasser || []).map(x => x.t).lastIndexOf(e.t); if (i >= 0) s.wasser = s.wasser.filter((_, j) => j !== i); }
     if (e.nichts && s.morgen && !s.drinks.length) s.morgen.nichts = true;
     return e;
   }
@@ -762,6 +812,7 @@ const Rechner = (() => {
         p.stand = neuerAbend(s.profil, jetzt, null);
         teils = true;
       }
+      if (p.stand?.wasser) p.stand.wasser = p.stand.wasser.filter(x => x.t <= jetzt + H);
       p.abende = p.abende.filter(x => x.tag <= morgen);
     }
     if (alles.personen.reduce((n, p) => n + p.abende.length, 0) < roh) teils = true;
@@ -778,9 +829,12 @@ const Rechner = (() => {
     const selber = beginnVon(a) === beginnVon(b), selberTag = tagVon(a) === tagVon(b), bekannt = !selber && abende.some(x => istVon(x, b));
     // Hier schon abgeschlossen: Der alte Abend steht im Rückblick und soll nicht wieder anfangen
     if (bekannt && !rest(b)) return { stand: a, mehr: 0 };
-    if (!begonnen(a)) return { stand: { ...b, profil: a.profil }, mehr: b.drinks.length };
+    // Beide Male derselbe Tag: Wasser von hier und aus der Datei zusammen, jeder Tipp einmal
+    const hierW = a.wasser || [], alleW = [...hierW, ...(b.wasser || []).filter(x => !hierW.some(y => y.t === x.t))].sort((x, y) => x.t - y.t).slice(-100);
+    const wasser = selberTag ? mitListe(alleW) : {};
+    if (!begonnen(a)) return { stand: { ...b, profil: a.profil, ...wasser }, mehr: b.drinks.length };
     const [basis, andere] = selberTag || beginnVon(a) >= beginnVon(b) ? [a, b] : [b, a];
-    const s = { ...basis, profil: a.profil, drinks: [...basis.drinks], morgen: basis.morgen && { ...basis.morgen } };
+    const s = { ...basis, profil: a.profil, drinks: [...basis.drinks], ...wasser, morgen: basis.morgen && { ...basis.morgen } };
     const dasselbe = (x, d) => gleich(x, d) && (Math.abs(x.t - d.t) < 60e3 || (selber && x.id === d.id));
     // Vom Abend davor zählt nur mit, was noch nicht abgebaut ist
     const fehlt = (selberTag || rest(andere) ? andere.drinks : []).filter(d => !s.drinks.some(x => dasselbe(x, d)) && !s.verlauf.some(e => e.typ === 'weg' && dasselbe(e.d, d)));
@@ -813,7 +867,7 @@ const Rechner = (() => {
       const abende = new Map(q.abende.filter(x => !weg(x)).map(x => [abendId(x), x]));
       for (const x of ziel.abende.filter(x => !weg(x))) {
         const y = abende.get(abendId(x));
-        abende.set(abendId(x), y ? { ...x, schlafH: x.schlafH ?? y.schlafH, befinden: x.befinden ?? y.befinden, training: x.training ?? (x.trainingAm === y.trainingAm ? y.training : null) } : x);
+        abende.set(abendId(x), y ? { ...x, schlafH: x.schlafH ?? y.schlafH, befinden: x.befinden ?? y.befinden, training: x.training ?? (x.trainingAm === y.trainingAm ? y.training : null), ...mitWasser(x.wasser || y.wasser) } : x);
       }
       const name = ziel.name;
       if (!ziel.name && q.name) {
@@ -825,7 +879,7 @@ const Rechner = (() => {
       ziel.zuletzt = [...ziel.zuletzt, ...q.zuletzt.filter(g => !ziel.zuletzt.some(x => gleicheSorte(x, g)))].slice(0, 8);
       ziel.groessen = { ...ziel.groessen, ...q.groessen, ...ziel.groessen };
       ziel.stand = stand;
-      ziel.abende = [...abende.values()].sort(nachTag).slice(-200);
+      ziel.abende = [...abende.values()].sort(nachTag).slice(-VOLL);
       if (!alt) personen.push(ziel);
       if (q.id === dort.aktiv && aktiv === null) aktiv = ziel.id;
       liste.push({ name: q.name, zu: alt ? name : null, neu: !alt, geaendert: JSON.stringify(ziel) !== vorher, mehr,
@@ -842,7 +896,7 @@ const Rechner = (() => {
     pruefeTrinkzeit, lesen, neuePerson, pruefeName, merkeGetraenk, merkeZuletzt, zeigeZuletzt, vorschlag, zeitwahl, mitSchlaf, neuerAbend, aktuell, weiter, verteile, planGetraenke, beispiel,
     gruppiere, beschreibe, gleich, nochGeplant, ganzerPlan, phase, zuFrueh, alsNacht, abendZeit, pruefeNachtrag, pruefeSchlaf, empfehlung,
     tagVon, merkeAbend, beginnVon, istVon, abendId, schonDa, pruefeLauf, proKg, gruppen, vergleich, erfahrung, offenesTraining,
-    nachtragen, eintragen, entfernen, zeitAendern, zurueck, zf, leerePerson, sicherung, leseSicherung, einlesen, ungesichert };
+    wasserMl, trinkeWasser, heuteTag, gefragterTag, pruefeFrueher, mitFrueher, nochRest, nachtragen, eintragen, entfernen, zeitAendern, zurueck, zf, leerePerson, sicherung, leseSicherung, einlesen, ungesichert };
 })();
 
 /* =====================================================================
@@ -1170,6 +1224,8 @@ if (typeof document !== 'undefined') (() => {
       el('a', { href: 'https://doi.org/10.1371/journal.pone.0088384', target: '_blank', rel: 'noopener noreferrer', text: 'Parr et al. 2014' }),
       ') war bei dieser Menge die Muskelproteinsynthese verringert. Getrunken wurde dort nach dem Training, und es waren nur 8 Männer. Auf deinen Abend vor dem Training lässt sich das nur begrenzt übertragen.')] : []);
 
+    const wasser = R.wasserMl(stand);
+    setzeText('wasser-stand', wasser ? `bisher ${R.inGlas(wasser)}` : 'noch keins');
     $('rueckgaengig').disabled = !stand.verlauf.length;
     zeichneTabelle(jetzt);
   }
@@ -1195,6 +1251,17 @@ if (typeof document !== 'undefined') (() => {
   }
   // Für „Zuletzt benutzt“. Bier, Wein und Shot haben ihren eigenen Knopf.
   const benutzt = d => { if (!ARTEN[d.art]) person().zuletzt = R.merkeZuletzt(person().zuletzt, d); };
+  // Ein Eintrag zählt auch, wenn der alte Abend inzwischen vorbei ist
+  const nochDa = () => { if (auffrischen() && stand) return true; zeigePassend(); return false; };
+  const WASSER = { 100: 'Ein paar Schlucke', 200: 'Ein Glas', 500: 'Eine Flasche' };
+  document.querySelectorAll('[data-wasser]').forEach(b => {
+    const ml = +b.dataset.wasser;
+    b.setAttribute('aria-label', `${WASSER[ml]} Wasser eintragen, ${R.inGlas(ml)}`);
+    b.addEventListener('click', () => {
+      if (performance.now() < gesperrtBis) return;
+      if (aendern(() => R.trinkeWasser(stand, ml, Date.now()), '', nochDa)) kurzinfo(`${WASSER[ml]} Wasser eingetragen.`, true);
+    });
+  });
   // jetzt: gerade angetippt, ohne eigene Uhrzeit
   function trinken(d, jetzt = true) {
     // Mit dem ersten Getränk beginnt der Abend. Ab dann lässt sich das Limit nur noch senken.
@@ -1208,8 +1275,7 @@ if (typeof document !== 'undefined') (() => {
       id = R.eintragen(stand, d, stand.seit !== alt.seit ? { plan: alt.plan, morgen: alt.morgen, seit: alt.seit ?? null } : null);
       benutzt(d);
     };
-    // Ein Getränk zählt auch, wenn der alte Abend inzwischen vorbei ist
-    if (!aendern(los, '', () => { if (auffrischen() && stand) return true; zeigePassend(); return false; })) return;
+    if (!aendern(los, '', nochDa)) return;
     const st = stand.limit === null ? 'ok' : R.limitStatus(R.summe(stand.drinks), stand.limit);
     const n = name(d) + (alles.personen.length > 1 && person().name ? ` für ${person().name}` : '');
     kurzinfo((R.promille(R.summe(stand.drinks), stand.profil) >= 2 - 1e-9 ? `${n} eingetragen. Trink jetzt keinen Alkohol mehr.` : {
@@ -1229,7 +1295,7 @@ if (typeof document !== 'undefined') (() => {
     document.querySelectorAll('[data-groesse]').forEach(b => {
       const art = b.dataset.groesse, { ml } = sorte(art);
       setzeText(b.id, R.inGlas(ml));
-      setzeText('gv-' + art, ` ${R.inGlas(ml)} `);
+      for (const v of ['gv-', 'vv-']) setzeText(v + art, ` ${R.inGlas(ml)} `);
       b.setAttribute('aria-label', `${ARTEN[art].name}: ${R.inGlas(ml)}. Auf ${R.inGlas(R.naechsteGroesse(art, ml))} umstellen`);
     });
   }
@@ -1259,6 +1325,7 @@ if (typeof document !== 'undefined') (() => {
       R.pruefeLauf(stand, Date.now());
       const d = e && (e.typ === 'neu' ? vorher : stand.drinks).find(x => x.id === (e.id || e.d?.id));
       if (d) was = { neu: `${name(d)} zurückgenommen.`, weg: `${name(d)} ist wieder eingetragen.`, zeit: `${name(d)} steht wieder auf ${uhr(d.t)}.` }[e.typ];
+      else if (e?.typ === 'wasser') was = 'Wasser zurückgenommen.';
       else if (e?.typ === 'gruppe') was = `${e.ids.length === 1 ? 'Ein nachgetragenes Getränk' : `${e.ids.length} nachgetragene Getränke`} zurückgenommen.`;
       if (e?.davor) was += ` Dein Training liegt wieder auf ${tagUhr(stand.plan.training)}.`;
     };
@@ -1278,6 +1345,15 @@ if (typeof document !== 'undefined') (() => {
     $(ausgabe).textContent = text || '';
     if (eingabe) { if (text) $(eingabe).setAttribute('aria-invalid', 'true'); else $(eingabe).removeAttribute('aria-invalid'); }
   }
+  // Zum ersten falschen Feld. Am Handy ginge bei Datum und Uhrzeit sofort die Auswahl auf und läge über der Meldung.
+  // Dort geht es deshalb zur Meldung selbst.
+  function zumFehler(feld) {
+    const waehler = ['date', 'time', 'datetime-local'].includes(feld.type) && matchMedia('(pointer: coarse)').matches;
+    const ziel = waehler ? feld.closest('.feld').querySelector('.fehler') : feld;
+    if (waehler) ziel.tabIndex = -1;
+    (feld.closest('.feld, fieldset') || feld).scrollIntoView({ block: 'center' });
+    ziel.focus({ preventScroll: true });
+  }
   // Der Rahmen um das Bedienelement ist für die Tastatur da, nicht für Finger und Maus
   document.addEventListener('pointerdown', () => document.documentElement.classList.add('getippt'), true);
   document.addEventListener('keydown', () => document.documentElement.classList.remove('getippt'), true);
@@ -1289,23 +1365,25 @@ if (typeof document !== 'undefined') (() => {
 
   // Eigenes Getränk. Unveränderte Uhrzeit heißt "jetzt" beim Eintragen.
   let vorgabeZeit = '';
-  $('eigenes').addEventListener('click', () => {
+  const istFrueher = () => $('d-frueher').open, ohneUhr = () => istFrueher() || ansicht === 'vorher';
+  const tunWort = () => istFrueher() ? 'Hinzufügen' : ansicht === 'vorher' ? 'Einplanen' : 'Eintragen';
+  $('eigenes').addEventListener('click', andereDialog);
+  function andereDialog() {
     if (performance.now() < gesperrtBis) return;
     gesperrtBis = performance.now() + 400;
     $('eigenesform').reset();
     [['g-ml', 'e-ml'], ['g-vol', 'e-vol'], ['g-zeit', 'e-gzeit']].forEach(([a, b]) => fehler(a, b));
     $('g-zeit').value = vorgabeZeit = R.alsLokal(Date.now());
-    const plant = ansicht === 'vorher';
-    $('g-zeit').closest('.feld').hidden = plant;
-    $('eigenes-senden').textContent = plant ? 'Einplanen' : 'Eintragen';
-    $('zuletzt-text').textContent = `Zuletzt benutzt: ein Tipp ${plant ? 'plant' : 'trägt'} sofort ein`;
+    $('g-zeit').closest('.feld').hidden = ohneUhr();
+    $('eigenes-senden').textContent = tunWort();
+    $('zuletzt-text').textContent = `Zuletzt benutzt: ein Tipp ${istFrueher() ? 'fügt es hinzu' : ansicht === 'vorher' ? 'plant sofort ein' : 'trägt sofort ein'}`;
     $('selbst').open = false;
     zeichneZuletzt();
     zeichneGemerkte();
     $('d-eigenes').showModal();
     $('d-eigenes').scrollTop = 0;
-  });
-  const nimmEigenes = ({ t, ...d }, jetzt = true) => ansicht === 'vorher' ? planen(d) : trinken({ ...d, t }, jetzt);
+  }
+  const nimmEigenes = ({ t, ...d }, jetzt = true) => istFrueher() ? damalsDazu(d) : ansicht === 'vorher' ? planen(d) : trinken({ ...d, t }, jetzt);
   // Ein versehentlicher Doppeltipp soll weder hier noch danach auf der Seite etwas eintragen
   function tippeAndere(g) {
     if (performance.now() < gesperrtBis) return;
@@ -1342,7 +1420,7 @@ if (typeof document !== 'undefined') (() => {
     $('t-menge').textContent = g.name;
     zeichneMass($('mass'), g);
     schreibeMenge();
-    $('menge-senden').textContent = ansicht === 'vorher' ? 'Einplanen' : 'Eintragen';
+    $('menge-senden').textContent = tunWort();
     $('d-menge').showModal();
     $('d-menge').scrollTop = 0;
     $('mass').querySelector(':checked')?.focus({ preventScroll: true });
@@ -1390,7 +1468,7 @@ if (typeof document !== 'undefined') (() => {
   $('eigenesform').addEventListener('submit', e => {
     e.preventDefault();
     const d = R.pruefeGetraenk({ ml: $('g-ml').value, vol: $('g-vol').value });
-    const z = ansicht === 'vorher' || $('g-zeit').value === vorgabeZeit ? { ms: Date.now() } : R.pruefeTrinkzeit($('g-zeit').value, Date.now(), stand.beginn);
+    const z = ohneUhr() || $('g-zeit').value === vorgabeZeit ? { ms: Date.now() } : R.pruefeTrinkzeit($('g-zeit').value, Date.now(), stand.beginn);
     fehler('g-ml', 'e-ml', d.fehler.ml); fehler('g-vol', 'e-vol', d.fehler.vol); fehler('g-zeit', 'e-gzeit', z.fehler);
     if (!d.ok || z.fehler) { $('eigenesform').querySelector('[aria-invalid]').focus(); return; }
     $('d-eigenes').close();
@@ -2095,7 +2173,7 @@ if (typeof document !== 'undefined') (() => {
     const z = R.pruefeNachtrag({ anzahl: $('n-anzahl').value, von: $('n-von').value, bis: $('n-bis').value }, R.alsNacht(stand, jetzt).plan.schlaf, jetzt);
     fehler('n-ml', 'e-nml', d.fehler.ml); fehler('n-vol', 'e-nvol', d.fehler.vol);
     fehler('n-anzahl', 'e-anzahl', z.fehler.anzahl); fehler('n-von', 'e-von', z.fehler.von); fehler('n-bis', 'e-bis', z.fehler.bis);
-    if (!d.ok || !z.ok) { $('nachform').querySelector('[aria-invalid]').focus(); return; }
+    if (!d.ok || !z.ok) { zumFehler($('nachform').querySelector('[aria-invalid]')); return; }
     morgenAendern((m, s) => { R.nachtragen(s, neu, z.zeiten); benutzt(neu); });
     $('n-anzahl').value = '1';
     $('nachtrag').open = false;                   // zeigt die Liste und die nächste Frage
@@ -2107,7 +2185,7 @@ if (typeof document !== 'undefined') (() => {
     const jetzt = Date.now(), r = R.pruefeSchlaf({ ein: $('s-ein').value, auf: $('s-auf').value }, R.alsNacht(stand, jetzt).plan.schlaf, jetzt, stand.drinks);
     fehler('s-ein', 'e-ein', r.fehler.ein); fehler('s-auf', 'e-auf', r.fehler.auf);
     if (r.ok) morgenAendern(m => { m.schlaf = r.schlaf; m.auf = r.auf; });
-    else $('schlafform').querySelector('[aria-invalid]').focus();
+    else zumFehler($('schlafform').querySelector('[aria-invalid]'));
   });
   $('schlafform').addEventListener('input', () => zeichnen());
   $('m-zeit').addEventListener('click', () => wannDialog('training'));
@@ -2120,7 +2198,9 @@ if (typeof document !== 'undefined') (() => {
   const teileZeile = teile => el('span', { class: 'klein teile' }, ...(teile.length ? teile : ['Noch nichts beantwortet']).map(t => el('span', { text: t })));
   const NACH = { 2: 'mehr Alkohol (ab 0,5 g/kg)', 3: 'viel Alkohol (ab 0,85 g/kg)' };
   const fest = text => text.replace(/ × /g, '\u00a0×\u00a0');
-  const tagText = (tag, lang) => new Date(`${tag}T12:00`).toLocaleDateString('de-DE', { weekday: lang ? 'long' : 'short', day: 'numeric', month: lang ? 'long' : 'short' });
+  const mitJahr = tag => Date.now() - Date.parse(tag) > 300 * 24 * H ? { year: 'numeric' } : {};      // sonst wäre bei alten Abenden unklar, welches Jahr gemeint ist
+  const tagText = (tag, lang) => new Date(`${tag}T12:00`).toLocaleDateString('de-DE', { weekday: lang ? 'long' : 'short', day: 'numeric', month: lang ? 'long' : 'short', ...mitJahr(tag) });
+  const tagDatum = tag => new Date(`${tag}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', ...mitJahr(tag) });
   // Der laufende Abend gehört erst am Morgen danach in den Rückblick
   const eigen = a => aktiv() && R.istVon(a, stand);
   const laeuftNoch = jetzt => aktiv() && phase(jetzt) !== 'morgen';
@@ -2173,7 +2253,7 @@ if (typeof document !== 'undefined') (() => {
 
     const neu = [...l].reverse(), sicht = alleZeigen ? neu : neu.slice(0, 5);
     setzeMeldung($('r-liste'), JSON.stringify(sicht.map(a => [a, eigen(a)])), () => sicht.map(a => {
-      const teile = [a.schlafH !== null && `${std(a.schlafH)} Schlaf`, a.befinden && `Befinden ${BEFINDEN[a.befinden]}`, TRAINING[a.training]].filter(Boolean);
+      const teile = [a.schlafH !== null && `${std(a.schlafH)} Schlaf`, a.befinden && `Befinden ${BEFINDEN[a.befinden]}`, TRAINING[a.training], a.wasser && `${R.inGlas(a.wasser)} Wasser`].filter(Boolean);
       const inhalt = [el('span', { class: 'kopfzeile' }, el('b', { text: tagText(a.tag) }), el('span', { text: a.g ? fest(a.text) : 'kein Alkohol' })),
         teileZeile(teile)];
       // Der letzte Abend wird oben über die Fragen geändert, ältere hier
@@ -2201,6 +2281,90 @@ if (typeof document !== 'undefined') (() => {
   for (const f of ['befinden', 'training']) document.querySelectorAll(`[name=a-${f}]`).forEach(r => r.addEventListener('change', () => setzeAbend(abendWahl, f, r.value)));
   $('a-loeschen').addEventListener('click', () => { $('d-abend').close(); frageLoeschen('abend'); });
   $('rueckblick-loeschen').addEventListener('click', () => frageLoeschen('rueckblick'));
+
+  /* ---------- Früheren Abend nachtragen ---------- */
+  // Angefangenes bleibt stehen, wenn das Fenster aus Versehen zugeht. „Abbrechen“ und Speichern leeren es.
+  let damals = null;
+  $('frueher-knopf').addEventListener('click', () => {
+    if (!auffrischen() || !stand) { zeigePassend(); return; }
+    if (damals?.fuer !== wer) {
+      damals = { fuer: wer, drinks: [], nichts: false };
+      $('frueherform').reset();
+      $('v-mehr').open = false;
+      frueherFehler({});
+    }
+    const heute = new Date(`${R.heuteTag(Date.now())}T12:00`), tag = (jahre, tage) => R.alsLokal(new Date(heute.getFullYear() - jahre, heute.getMonth(), heute.getDate() - tage, 12).getTime()).slice(0, 10);
+    $('v-tag').min = tag(5, 0);
+    $('v-tag').max = tag(0, 1);
+    zeichneFrueher();
+    $('d-frueher').showModal();
+    $('d-frueher').scrollTop = 0;
+  });
+  $('v-ab').addEventListener('click', () => { damals = null; });
+  function frueherFehler(f) {
+    fehler('v-tag', 'e-vtag', f.tag);
+    fehler(null, 'e-vdrinks', f.drinks);
+    fehler('v-schlaf', 'e-vschlaf', f.schlaf);
+  }
+  function zeichneFrueher() {
+    const { drinks, nichts } = damals, tag = $('v-tag').value, am = tag ? new Date(`${tag}T12:00`) : null;
+    $('v-tag').classList.toggle('leer', !tag);
+    document.querySelectorAll('[data-dazu]').forEach(b => {
+      const n = drinks.filter(d => d.art === b.dataset.dazu).length, em = b.querySelector('em');
+      em.className = n ? 'zahl' : 'tun';
+      em.textContent = n ? `${n} dabei` : '+ dazu';
+    });
+    $('v-liste').replaceChildren(...R.gruppiere(drinks).map(x => el('li', { class: 'doppelpille' }, el('span', { text: `${x.n} × ${x.name}` }),
+      el('button', { type: 'button', class: 'weg', text: '−', 'aria-label': `Ein ${x.name} weniger`, klick: () => {
+        damals.drinks.splice(damals.drinks.findLastIndex(d => R.gleich(d, x.d)), 1);
+        zeichneFrueher();
+        ($('v-liste').querySelector('button') || document.querySelector('[data-dazu]')).focus({ preventScroll: true });
+      } }))));
+    $('v-nichts').hidden = drinks.length > 0;
+    $('v-nichts').setAttribute('aria-pressed', String(nichts));
+    const wtag = plus => new Date(am.getFullYear(), am.getMonth(), am.getDate() + plus).toLocaleDateString('de-DE', { weekday: 'long' });
+    setzeText('v-nacht', am && !Number.isNaN(am.getTime()) ? `Es geht um die Nacht von ${wtag(0)} auf ${wtag(1)}.` : 'Es zählt der Tag, an dem der Abend begonnen hat.');
+    setzeText('v-rest', am && R.nochRest(tag, drinks, stand.profil, Date.now()) ? 'Davon kann rechnerisch noch Restalkohol da sein. In der Einschätzung für heute zählt dieser Abend nicht mit.' : '');
+  }
+  function damalsDazu(d) {
+    if (damals.drinks.length >= 30) { fehler(null, 'e-vdrinks', 'Mehr als 30 Getränke gehen hier nicht.'); return; }
+    damals.drinks.push({ art: d.art, ml: d.ml, vol: d.vol, ...(d.name ? { name: d.name } : {}) });
+    damals.nichts = false;
+    fehler(null, 'e-vdrinks');
+    zeichneFrueher();
+  }
+  document.querySelectorAll('[data-dazu]').forEach(b => b.addEventListener('click', () => {
+    if (performance.now() < gesperrtBis) return;
+    if (b.dataset.dazu === 'eigenes') andereDialog(); else damalsDazu(sorte(b.dataset.dazu));
+  }));
+  $('v-nichts').addEventListener('click', () => { damals.nichts = !damals.nichts; fehler(null, 'e-vdrinks'); zeichneFrueher(); });
+  $('v-tag').addEventListener('input', zeichneFrueher);
+  $('frueherform').addEventListener('submit', e => {
+    e.preventDefault();
+    if (performance.now() < gesperrtBis) return;
+    if (!auffrischen() || !stand) { $('d-frueher').close(); zeigePassend(); return; }
+    const wahl = n => document.querySelector(`[name=v-${n}]:checked`)?.value;
+    const r = R.pruefeFrueher({ tag: $('v-tag').value, drinks: damals.drinks, nichts: damals.nichts, schlaf: $('v-schlaf').value, befinden: wahl('befinden'), training: wahl('training') }, stand, Date.now(), person().abende);
+    frueherFehler(r.fehler);
+    if (!r.ok) {
+      if (r.fehler.schlaf) $('v-mehr').open = true;
+      zumFehler(r.fehler.tag ? $('v-tag') : r.fehler.drinks ? document.querySelector('[data-dazu]') : $('v-schlaf'));
+      return;
+    }
+    person().abende = R.mitFrueher(person().abende, r.abend);
+    for (const x of R.gruppiere(damals.drinks)) benutzt(x.d);
+    damals = null;
+    sichern();
+    // Der neue Eintrag soll zu sehen sein, auch wenn er weiter unten steht
+    const platz = [...fertigeAbende(Date.now())].reverse().findIndex(a => a.von === r.abend.von);
+    if (platz >= 5) alleZeigen = true;
+    zeichnen();
+    $('d-frueher').close();
+    const zeile = $('r-liste').children[platz];
+    zeile?.scrollIntoView({ block: 'center' });
+    zeile?.querySelector('button')?.focus({ preventScroll: true });
+    kurzinfo(`Abend vom ${tagDatum(r.abend.tag)} nachgetragen.`, false);
+  });
 
   /* ---------- Profile ---------- */
   function wechsle(id, feld) {
@@ -2328,7 +2492,7 @@ if (typeof document !== 'undefined') (() => {
     const T = {
       profil: [`Profil „${titel(person())}“ löschen?`, 'Angaben, Limit, Getränke und Rückblick dieses Profils werden', 'Profil löschen'],
       rueckblick: ['Rückblick löschen?', `Alle gespeicherten Abende dieses Profils${imRueckblick() ? ' außer dem letzten, noch nicht abgeschlossenen,' : ''} werden`, 'Rückblick löschen'],
-      abend: [`Abend vom ${abendWahl && new Date(`${abendWahl.split('|')[0]}T12:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })} löschen?`, 'Dieser Abend wird', 'Abend löschen'],
+      abend: [`Abend vom ${abendWahl && tagDatum(abendWahl.split('|')[0])} löschen?`, 'Dieser Abend wird', 'Abend löschen'],
       alles: ['Alles löschen?', `${alles.personen.length > 1 ? 'Alle Profile mit ihren Angaben, Limits, Getränken und Rückblicken' : 'Angaben, Limit, Rückblick und alle eingetragenen Getränke'} werden`, 'Alles löschen'],
     }[ziel];
     $('t-loeschen').textContent = T[0];

@@ -25,6 +25,7 @@
 
   --tafel-breite: 390px;
   --leiste: 66px;
+  --wasser: 56px;                  /* Höhe der Wasserzeile mit Abstand, für alles, was darüber schwebt */
   --sanft: cubic-bezier(.22, .8, .26, 1);
   color-scheme: light dark;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
@@ -204,6 +205,18 @@ body[data-ansicht="abend"] .getraenke { --heller: 30%; }
 body[data-ansicht] .getraenke .pille:active:not(:disabled) { background: color-mix(in srgb, var(--farbe) 38%, var(--flaeche)); }
 #geplant .doppelpille:has(.weg) { border-style: dashed; }
 
+/* Wasser: bewusst ohne Blau, denn Blau steht für Alkohol */
+.wasser { display: grid; grid-template-columns: minmax(0, 1.05fr) repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; margin-top: 10px; }
+.wasser p { line-height: 1.2; }
+.wasser :is(b, span) { display: block; white-space: nowrap; }
+.wasser b { font-size: 15px; font-weight: 600; }
+.wasser p b { font-weight: 650; }
+.wasser span { font-size: 12.5px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
+.wasser button { height: 46px; padding: 0 4px; border: 1px solid var(--rand-stark); border-radius: 999px; background: var(--flaeche); line-height: 1.15; }
+@media (hover: hover) { .wasser button:hover { border-color: var(--text-leise); background: color-mix(in srgb, var(--text) 5%, var(--flaeche)); } }
+.wasser button:active { background: color-mix(in srgb, var(--text) 12%, var(--flaeche)); }
+body[data-ansicht="vorher"] .wasser { display: none; }
+
 /* Ampelwort mit Form, damit es nicht nur an der Farbe hängt */
 .marke { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
 .marke::before, .rubrik::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--farbe, var(--rand-stark)); }
@@ -344,7 +357,12 @@ input:not([type=radio]):not([type=checkbox]):focus, select:focus { background: v
 .auswahl { position: relative; display: grid; }
 .auswahl select { padding-right: 40px; text-overflow: ellipsis; }
 .auswahl::after { content: "▾"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-leise); }
-input[type=datetime-local], input[type=time] { display: flex; align-items: center; }
+input:is([type=datetime-local], [type=time], [type=date]) { display: flex; align-items: center; }
+/* iPhone und iPad zeigen ein leeres Datumsfeld ganz ohne Text. Nur dort steht deshalb ein Hinweis darin. */
+.mit-hinweis { display: grid; align-items: center; }
+.mit-hinweis > * { grid-area: 1 / 1; }
+.tippen { display: none; padding-inline: 17px; color: var(--text-leise); pointer-events: none; }
+@supports (-webkit-touch-callout: none) { input.leer + .tippen { display: block; } }
 input::-webkit-date-and-time-value { text-align: left; }
 input[aria-invalid=true] { border-color: var(--rot) !important; }
 .fehler { color: var(--rot-text); font-size: 14px; }
@@ -363,6 +381,7 @@ legend { padding: 0; margin-bottom: 6px; }
 .wahl.eng span { padding-inline: 3px; align-content: center; font-variant-numeric: tabular-nums; }
 .wahl.eng b { font-weight: inherit; white-space: nowrap; }
 .wahl.eng small { font-size: 13px; font-weight: 400; }
+.wahl.vier { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .haken { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .haken input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--alkohol); }
 .zeiten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -429,6 +448,15 @@ dialog > * + * { margin-top: 14px; }
 .sorten span { font-size: 13px; color: var(--text-leise); font-variant-numeric: tabular-nums; }
 /* Abbrechen bleibt beim Scrollen durch die Liste stehen */
 .fuss { position: sticky; z-index: 1; bottom: -24px; margin: 14px -24px -24px; padding: 12px 24px 24px; background: var(--flaeche); border-top: 1px solid var(--rand); }
+/* Früheren Abend nachtragen: dieselben Getränke-Knöpfe wie auf der Seite, nur flacher */
+#d-frueher { --farbe: var(--alkohol); }
+#d-frueher .getraenke { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#d-frueher .getraenke .pille { min-height: 54px; padding-block: 5px 6px; border-radius: 28px; box-shadow: none; }
+#d-frueher .getraenke :is(b, span) { display: inline; }
+#d-frueher .getraenke b { font-size: 17px; margin-right: 5px; }
+#d-frueher .getraenke em { margin-top: 1px; }
+#d-frueher #v-liste:empty { display: none; }
+#d-frueher #v-nichts { min-height: 47px; padding-block: 0; }   /* so hoch wie die Liste, damit beim ersten Getränk nichts rutscht */
 .notruf { display: grid; place-items: center; min-height: 66px; border-radius: 999px; background: var(--notfall); color: #fff; font-weight: 700; font-size: 21px; text-decoration: none; }
 .ohne-js { padding: 20px; }
 .ohne-js p { margin-top: 8px; }
@@ -469,8 +497,9 @@ dialog > * + * { margin-top: 14px; }
   /* Vor dem ersten Getränk hält ein Hinweis den Platz frei: Kommt dann die Kurve, bleibt der Knopf unter der Maus */
   body[data-ansicht="abend"][data-kurve="aus"] .kurve-leer { display: grid; place-items: center; flex: 1 0 auto; padding: 16px 24px; border: 1.5px dashed var(--rand); border-radius: 20px; font-size: 15px; text-align: center; color: var(--text-leise); }
   .kurzinfo { left: auto; right: calc(var(--tafel-breite) + 24px); bottom: 172px; transform: none; padding-block: 2px; min-height: 46px; max-width: calc(100% - var(--tafel-breite) - 40px); }
+  body[data-ansicht="abend"] .kurzinfo { bottom: calc(172px + var(--wasser)); }
   /* Mit eigenem „Rückgängig“ liegt sie über dem gleichen Knopf statt über der Kurve */
-  body[data-ansicht="abend"] .kurzinfo.tief { bottom: 118px; }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(118px + var(--wasser)); }
 }
 @media (min-width: 820px) and (max-width: 1079px) {
   :root { --tafel-breite: 340px; }
@@ -486,8 +515,8 @@ dialog > * + * { margin-top: 14px; }
   body[data-ansicht="vorher"] .getraenke :is(b, span) { display: inline; }
   body[data-ansicht="vorher"] .getraenke b { margin-right: 5px; }
   body[data-ansicht="vorher"] .getraenke .pille { min-height: 56px; }
-  body[data-ansicht="abend"] .kurzinfo { bottom: 276px; }
-  body[data-ansicht="abend"] .kurzinfo.tief { bottom: 224px; }
+  body[data-ansicht="abend"] .kurzinfo { bottom: calc(276px + var(--wasser)); }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(224px + var(--wasser)); }
 }
 /* Niedrige Fenster: enger, damit beim Planen auch die Kurve zu sehen ist */
 @media (min-width: 820px) and (max-height: 800px) {
@@ -555,9 +584,9 @@ dialog > * + * { margin-top: 14px; }
   body[data-ansicht="abend"] .eintragen { position: sticky; z-index: 3; bottom: calc(var(--leiste) + env(safe-area-inset-bottom)); margin: auto -16px 0; padding: 10px 16px 12px; background: var(--hintergrund); border-top: 1px solid var(--rand); }
   body[data-ansicht="abend"] .eintragen-kopf { margin-bottom: 8px; }
   body[data-ansicht="abend"] #ampel-hinweis { display: none; }
-  body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 266px + env(safe-area-inset-bottom)); }
+  body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 266px + env(safe-area-inset-bottom) + var(--wasser)); }
   /* Mit eigenem „Rückgängig“ darf sie über der Zeile mit dem gleichen Knopf liegen. So bleibt „Eingetragen: …“ lesbar. */
-  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 200px + env(safe-area-inset-bottom)); }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 200px + env(safe-area-inset-bottom) + var(--wasser)); }
 }
 @media (max-width: 350px) {
   #ampel-titel { font-size: 23px; }
@@ -572,28 +601,47 @@ dialog > * + * { margin-top: 14px; }
   .getraenke em.marke::before, #eigenes span { display: none !important; }      /* kein Platz für den Punkt, die Farbe steht als Wort da */
   .zeitzeile { gap: 6px; }
   .kurzinfo { padding-inline: 16px; font-size: 14px; }
+  .wasser { gap: 5px; }
+  .wasser b { font-size: 14px; }
+  .wasser button { padding: 0; }
   #info-frueher { gap: 0 10px; }
   .zeitzeile button { font-size: 13px; padding-inline: 4px; }
 }
+/* Übliche Handys mit Browserleiste: etwas enger, damit über den Knöpfen auch „Eingetragen: …“ zu sehen ist */
+@media (max-width: 819px) and (min-height: 621px) and (max-height: 1000px) {
+  body[data-ansicht="abend"] { --wasser: 30px; }
+  body[data-ansicht="abend"] .verlauf { flex-basis: 224px; }
+  body[data-ansicht="abend"] #buehne { gap: 8px; }
+  body[data-ansicht="abend"] .eintragen { padding-block: 6px 8px; }
+  body[data-ansicht="abend"] .eintragen-kopf { margin-bottom: 4px; }
+  body[data-ansicht="abend"] .getraenke { gap: 8px; }
+  body[data-ansicht="abend"] .getraenke .pille { padding-block: 6px 7px; }
+  body[data-ansicht="abend"] .getraenke .tat { margin-top: 1px; }
+  body[data-ansicht="abend"] .getraenke em { margin-top: 1px; }
+  .wasser { margin-top: 8px; }
+}
 /* Niedrige Bildschirme (iPhone SE, Querformat): flachere Knöpfe, damit Ampel und Limit sichtbar bleiben */
 @media (max-width: 819px) and (max-height: 620px) {
-  body[data-ansicht="abend"] .eintragen { padding-block: 6px 8px; }
+  body[data-ansicht="abend"] { --wasser: 46px; }
+  .wasser { margin-top: 6px; }
+  .wasser button { height: 44px; }
+  body[data-ansicht="abend"] .eintragen { padding-block: 6px 6px; }
   body[data-ansicht="abend"] .eintragen-kopf { margin-bottom: 4px; }
   body[data-ansicht="abend"] .getraenke { gap: 6px 8px; }
   body[data-ansicht="abend"] .getraenke .pille { padding-block: 6px 7px; min-height: 54px; }
   body[data-ansicht="abend"] .getraenke b { font-size: 17px; }
   body[data-ansicht="abend"] .getraenke .tat { display: none; }
   body[data-ansicht="abend"] .getraenke em { margin-top: 1px; }
-  body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 186px + env(safe-area-inset-bottom)); }
-  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 126px + env(safe-area-inset-bottom)); }
+  body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 186px + env(safe-area-inset-bottom) + var(--wasser)); }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 126px + env(safe-area-inset-bottom) + var(--wasser)); }
 }
 /* Handy quer: alle vier Knöpfe in einer Reihe */
 @media (min-width: 560px) and (max-width: 819px) and (max-height: 460px) {
   body[data-ansicht="abend"] .getraenke { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   body[data-ansicht="abend"] .getraenke em { font-size: 12px; }
   .getraenke em.marke::before { display: none; }
-  body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 126px + env(safe-area-inset-bottom)); }
-  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 68px + env(safe-area-inset-bottom)); }
+  body[data-ansicht="abend"] .kurzinfo { bottom: calc(var(--leiste) + 126px + env(safe-area-inset-bottom) + var(--wasser)); }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 68px + env(safe-area-inset-bottom) + var(--wasser)); }
 }
 /* Niedrige Fenster am Computer: Die Knöpfe bleiben am Abend unten stehen, statt unter dem Rand zu verschwinden */
 @media (min-width: 820px) and (min-height: 560px) and (max-height: 760px), (min-width: 820px) and (max-width: 1239px) and (min-height: 560px) and (max-height: 900px) {
@@ -604,15 +652,40 @@ dialog > * + * { margin-top: 14px; }
   body[data-ansicht="abend"] #buehne { padding-block: 18px 16px; gap: 10px; }
   body[data-ansicht="abend"] .verlauf { flex-basis: 240px; }
   body[data-ansicht="abend"] .getraenke .pille { padding-block: 8px 9px; }
-  body[data-ansicht="abend"] .kurzinfo { bottom: 252px; }
-  body[data-ansicht="abend"] .kurzinfo.tief { bottom: 200px; }
+  body[data-ansicht="abend"] .kurzinfo { bottom: calc(252px + var(--wasser)); }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(200px + var(--wasser)); }
 }
 @media (min-width: 820px) and (max-width: 1239px) and (max-height: 800px) {
   body[data-ansicht="abend"] .getraenke .pille { padding-block: 8px 9px; }
   body[data-ansicht="abend"] .getraenke .tat { display: none; }
-  body[data-ansicht="abend"] .kurzinfo { bottom: 206px; }
-  body[data-ansicht="abend"] .kurzinfo.tief { bottom: 154px; }
+  body[data-ansicht="abend"] .kurzinfo { bottom: calc(206px + var(--wasser)); }
+  body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(154px + var(--wasser)); }
 }
+@media (min-width: 820px) and (max-width: 1023px) and (min-height: 801px) and (max-height: 940px) {
+  body[data-ansicht="abend"] { --wasser: 12px; }
+  body[data-ansicht="abend"] .verlauf { flex-basis: 225px; }
+  body[data-ansicht="abend"] .getraenke .tat { display: none; }
+}
+/* Wo die Höhe knapp und die Breite da ist, steht das Wasser neben der Überschrift und braucht keine eigene Zeile */
+@media (min-width: 560px) and (max-width: 819px) and (max-height: 460px), (min-width: 1024px) and (max-width: 1239px) and (max-height: 960px), (min-width: 1240px) and (max-height: 880px) {
+  body[data-ansicht="abend"] { --wasser: 0px; }
+  body[data-ansicht="abend"] .eintragen { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+  body[data-ansicht="abend"] .eintragen-kopf { display: contents; }
+  body[data-ansicht="abend"] :is(#t-eintragen, #rueckgaengig, .wasser) { grid-row: 1; margin: 0 0 8px; }
+  body[data-ansicht="abend"] #rueckgaengig { grid-column: 3; }
+  body[data-ansicht="abend"] .wasser { grid-column: 2; justify-self: end; grid-template-columns: auto repeat(3, 72px); gap: 6px; }
+  .wasser p { margin-right: 4px; text-align: right; }
+  .wasser button { height: 44px; }
+  .wasser b { font-size: 14px; }
+  body[data-ansicht="abend"] :is(.getraenke, #geplant) { grid-column: 1 / -1; }
+}
+/* Dort liegt die Meldung über der ganzen Zeile, damit sie die Wasserknöpfe nicht verdeckt */
+@media (min-width: 560px) and (max-width: 819px) and (max-height: 460px) { body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 126px + env(safe-area-inset-bottom)); } }
+@media (min-width: 1024px) and (max-width: 1239px) and (max-height: 800px) { body[data-ansicht="abend"] .kurzinfo.tief { bottom: 224px; } }
+@media (min-width: 1024px) and (max-width: 1239px) and (min-height: 801px) and (max-height: 940px) { body[data-ansicht="abend"] .kurzinfo.tief { bottom: 260px; } }
+@media (min-width: 1024px) and (max-width: 1239px) and (min-height: 941px) and (max-height: 960px) { body[data-ansicht="abend"] .kurzinfo.tief { bottom: 284px; } }
+@media (min-width: 1240px) and (max-height: 880px) { body[data-ansicht="abend"] .kurzinfo.tief { bottom: 180px; } }
+@media (min-width: 560px) and (max-width: 639px) and (max-height: 460px) { body[data-ansicht="abend"] .kurzinfo.tief { bottom: calc(var(--leiste) + 148px + env(safe-area-inset-bottom)); } }
 /* Bei „Was wäre, wenn?“ bleibt die Kurve sichtbar, während man die Schalter antippt */
 @media (max-width: 819px) and (min-height: 640px) {
   body[data-ansicht="vorher"][data-wenn] #buehne { display: contents; }

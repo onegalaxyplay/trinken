@@ -363,6 +363,55 @@ const sekt = [21, 24.05, 25.5].map((h, i) => ({ id: i + 1, art: 'eigenes', name:
 const se = R.merkeAbend([{ tag: '2027-01-02', g: 20, gkg: 0.2, letzte: null }, { tag: '2026-12-26', g: 20, gkg: 0.2, letzte: null }], { ...na, laeuft: true, beginn: sv(31, 21), drinks: sekt, plan: { schlaf: sv(32, 3), training: sv(32, 17), ziel: 'normal' } }, sv(32, 11));
 pruefe('Silvester steht im Rückblick am 31.12. und in der richtigen Reihenfolge', se.map(a => a.tag).join() === '2026-12-26,2026-12-31,2027-01-02' && se[1].text === '3 × Sekt' && nah(se[1].g, 27.6, 1e-9), JSON.stringify(se.map(a => [a.tag, a.text])));
 
+aus('--- Wasser');
+{
+const w0 = D(15, 20), mitW = x => { const s = ab15(x); R.trinkeWasser(s, 200, w0); R.trinkeWasser(s, 100, w0 + 5 * 60e3); R.trinkeWasser(s, 500, w0 + H); return s; }, w1 = mitW({ verlauf: [] });
+const ohne = ab15({ verlauf: [] }), rechne = s => JSON.stringify([R.lage(s.drinks, m75, s.plan), R.empfehlung({ ...s, morgen: mg() }, D(16, 9)), R.phase(s, D(15, 22)), R.aktuell(s, D(15, 23)).plan]);
+pruefe('Wasser wird zusammengezählt', R.wasserMl(w1) === 800 && R.wasserMl(ohne) === 0);
+pruefe('Wasser ändert keine Einschätzung', rechne(w1) === rechne(ohne));
+pruefe('Wasser steht beim Abend im Rückblick, ohne Wasser fehlt das Feld', R.merkeAbend([], w1, D(15, 22))[0].wasser === 800 && !('wasser' in R.merkeAbend([], ohne, D(15, 22))[0]));
+pruefe('Nur Wasser ist noch kein Abend im Rückblick', R.merkeAbend([], { ...w1, drinks: [] }, D(15, 22)).length === 0);
+const ruhigW = R.neuerAbend({ alter: 25, kg: 75, sex: 'm' }, D(15, 18), null); R.trinkeWasser(ruhigW, 200, D(15, 18)); R.pruefeLauf(ruhigW, D(15, 18));
+pruefe('Wasser startet den Abend nicht', !ruhigW.laeuft && ruhigW.limit === null && R.phase(ruhigW, D(15, 18)) === 'vorher');
+pruefe('Wer länger aufbleibt, behält sein Wasser, am nächsten Tag ist es weg', R.wasserMl(R.aktuell(ruhigW, ruhigW.plan.schlaf + H)) === 200 && R.wasserMl(R.aktuell(ruhigW, ruhigW.plan.schlaf + 9 * H)) === 0);
+const z1 = mitW({ verlauf: [] }); R.eintragen(z1, { ...B, t: D(15, 22) }); const nD = z1.drinks.length;
+const folge = [R.zurueck(z1).typ, z1.drinks.length === nD - 1, R.zurueck(z1).typ, R.wasserMl(z1), R.zurueck(z1).typ, R.wasserMl(z1), R.zurueck(z1).typ, R.wasserMl(z1), R.zurueck(z1)];
+pruefe('Rückgängig nimmt Getränk und Wasser in der richtigen Reihenfolge zurück', JSON.stringify(folge) === JSON.stringify(['neu', true, 'wasser', 300, 'wasser', 200, 'wasser', 0, false]), JSON.stringify(folge));
+const lesW = (s, abende = []) => R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: s, abende }] }));
+pruefe('Wasser übersteht Speichern, mit Rückgängig', (r => !r.meldung && R.wasserMl(r.alles.personen[0].stand) === 800 && r.alles.personen[0].abende[0].wasser === 800 && R.zurueck(r.alles.personen[0].stand).typ === 'wasser')(lesW({ ...stand(), ...w1, profil: stand().profil }, R.merkeAbend([], w1, D(15, 22)))));
+const kw = lesW({ ...stand(), ...w1, profil: stand().profil, wasser: [null, { ml: -5, t: w0 }, { ml: 200 }, { ml: 'x', t: w0 }, { ml: 200, t: w0 }], verlauf: [{ typ: 'wasser' }, { typ: 'wasser', t: w0 }] }).alles.personen[0].stand;
+pruefe('Kaputtes Wasser fliegt raus', R.wasserMl(kw) === 200 && kw.verlauf.length === 1);
+pruefe('Zweiter Abend in Folge: Wasser beginnt neu', R.wasserMl({ ...w1, seit: D(16, 20), wasser: [...w1.wasser, { ml: 200, t: D(16, 20, 5) }] }) === 200);
+}
+
+aus('--- Früheren Abend nachtragen');
+{
+const jz = D(20, 14), sF = R.neuerAbend({ alter: 25, kg: 75, sex: 'm' }, jz, null), alt = [{ ...e1, tag: '2027-01-15' }];
+const roh = x => ({ tag: '2027-01-09', drinks: [B, B, B], nichts: false, schlaf: '', befinden: '', training: '', ...x }), pf = (x, s = sF, j = jz, l = alt) => R.pruefeFrueher(roh(x), s, j, l);
+const g1 = pf({ schlaf: '6,5 h', befinden: 'matt', training: 'leichter' });
+pruefe('Früherer Abend mit allen Angaben', g1.ok && JSON.stringify({ ...g1.abend, von: 0 }) === JSON.stringify({ tag: '2027-01-09', von: 0, g: 60, gkg: 0.8, text: '3 × Bier', letzte: null, schlafH: 6.5, befinden: 'matt', training: 'leichter', trainingAm: null }), JSON.stringify(g1));
+pruefe('Freiwilliges darf fehlen', (r => r.ok && r.abend.schlafH === null && r.abend.befinden === null && r.abend.training === null)(pf({})));
+pruefe('Kein Alkohol geht, aber nur ausdrücklich', (r => r.ok && r.abend.g === 0 && r.abend.text === '')(pf({ drinks: [], nichts: true })) && !!pf({ drinks: [] }).fehler.drinks);
+for (const [t, soll] of [['', 'angeben'], ['2027-02-30', 'prüfe'], ['quatsch', 'prüfe'], ['2027-01-21', 'Zukunft'], ['2027-01-20', 'heutige'], ['2021-01-01', '5 Jahre'], ['0026-12-01', 'prüfe'], ['2027-01-15', 'steht schon']])
+  pruefe(`Datum „${t}“ wird abgelehnt`, !pf({ tag: t }).ok && pf({ tag: t }).fehler.tag.includes(soll), pf({ tag: t }).fehler.tag);
+pruefe('Schlaf wird geprüft', ['0', '25', 'viel'].every(x => pf({ schlaf: x }).fehler.schlaf) && ['8', '7.5', '7,5 Std.', '6 Stunden'].every(x => pf({ schlaf: x }).ok));
+pruefe('Der letzte Abend gehört zu „Morgen“, solange dort danach gefragt wird', /letzter Abend/.test(pf({ tag: '2027-01-19' }).fehler.tag) && R.gefragterTag(sF, jz, alt) === '2027-01-19');
+const spaet = D(20, 19), sS = R.neuerAbend({ alter: 25, kg: 75, sex: 'm' }, spaet, null);
+pruefe('Wird dort nicht mehr gefragt, geht auch gestern', R.zuFrueh(sS, spaet, alt) && pf({ tag: '2027-01-19' }, sS, spaet).ok);
+pruefe('Nach Mitternacht zählt noch der Abend davor als heute', /heutige/.test(pf({ tag: '2027-01-20' }, sS, D(21, 2)).fehler.tag) && R.heuteTag(D(21, 2)) === '2027-01-20' && R.heuteTag(D(21, 6)) === '2027-01-21');
+const l2 = R.mitFrueher(alt, g1.abend);
+pruefe('Steht am richtigen Platz und lässt anderes in Ruhe', l2.map(a => a.tag).join() === '2027-01-09,2027-01-15' && JSON.stringify(l2[1]) === JSON.stringify(alt[0]));
+const wieder = R.lesen(JSON.stringify({ v: 2, aktiv: 1, personen: [{ ...R.neuePerson(1), stand: sF, abende: l2 }] })).alles.personen[0];
+pruefe('Übersteht Speichern und den nächsten Abend', JSON.stringify(wieder.abende) === JSON.stringify(l2) && R.merkeAbend(wieder.abende, ab15({ beginn: D(20, 20), plan: { schlaf: D(20, 23, 30), training: D(21, 17), ziel: 'normal' }, drinks: bn(2, 20) }), D(20, 22)).map(a => a.g).join() === '60,80,40');
+pruefe('Gilt als noch nicht gesichert', R.ungesichert(l2, jz - 1) === 1);
+pruefe('Zwei Einträge im selben Moment bleiben unterscheidbar', (b => b.ok && b.abend.von !== g1.abend.von)(pf({ tag: '2027-01-08' }, sF, jz, l2)));
+pruefe('Fragt nicht nach dem Training von damals', R.offenesTraining([g1.abend], jz) === null);
+pruefe('Zählt in Vergleich und Erfahrung mit', (l => R.vergleich(l)?.n === 3 && R.erfahrung(l, 0.8)?.schlecht === 3)(['07', '08', '09'].map(t => pf({ tag: `2027-01-${t}`, befinden: 'matt' }).abend)));
+const voll = Array.from({ length: 200 }, (_, i) => ({ ...e1, von: 1e12 + i, tag: R.alsLokal(D(10, 12) - i * 24 * H).slice(0, 10) })).reverse();
+pruefe('Voller Rückblick: Älteres wird abgelehnt statt still verworfen', /voll/.test(pf({ tag: '2026-01-01' }, sF, jz, voll).fehler.tag) && pf({ tag: '2027-01-12' }, sF, jz, voll).ok);
+pruefe('Hinweis auf Restalkohol nur, wenn er möglich ist', R.nochRest('2027-01-19', Array(8).fill(B), m75, D(20, 14)) && !R.nochRest('2027-01-19', [B], m75, D(20, 14)) && !R.nochRest('2027-01-09', Array(20).fill(B), m75, D(20, 14)) && !R.nochRest('2027-01-19', [], m75, D(20, 14)));
+}
+
 aus('--- Datensicherung');
 {
 const sNow = D(20, 12), alsText = R.alsLokal;
@@ -456,6 +505,10 @@ for (let i = 0; i < 4000 && !falsch; i++) {
   } catch (x) { falsch = `${x} ${JSON.stringify(quelle).slice(0, 400)}`; }
 }
 pruefe('4000 zufällig beschädigte Dateien: kein Absturz, immer ein gültiger Stand', !falsch && heil > 500 && abgelehnt > 50, falsch || `${heil} eingelesen, ${abgelehnt} abgelehnt`);
+const wa = lauf(D(20, 18), [D(20, 18, 30)]), wb = JSON.parse(JSON.stringify(wa)); R.trinkeWasser(wa, 200, D(20, 19)); R.trinkeWasser(wb, 200, D(20, 19)); R.trinkeWasser(wb, 500, D(20, 19, 30));
+pruefe('Wasser aus zwei Ständen: jeder Tipp zählt einmal', R.wasserMl(rein(viele2(pers(1, 'Sam', { stand: wa })), viele2(pers(1, 'Sam', { stand: wb })), D(20, 20)).alles.personen[0].stand) === 700);
+const fA = R.pruefeFrueher({ tag: '2027-01-05', drinks: [B], nichts: false }, ruhig(sNow), sNow - 5, []).abend, fB = R.pruefeFrueher({ tag: '2027-01-05', drinks: [B], nichts: false }, ruhig(sNow), sNow - 9, []).abend;
+pruefe('Gleicher nachgetragener Tag macht aus zwei Personen nicht eine', rein(viele2(pers(1, 'Sam', { stand: ruhig(sNow), abende: [fA] })), viele2(pers(1, 'Kim', { stand: ruhig(sNow), abende: [fB] }))).alles.personen.length === 2);
 pruefe('Noch nicht gesicherte Abende werden gezählt', R.ungesichert(samuel.abende, 0) === 2 && R.ungesichert(samuel.abende, D(12, 0)) === 1 && R.ungesichert(samuel.abende, sNow) === 0);
 }
 
